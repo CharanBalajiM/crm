@@ -13,7 +13,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Sree Balaji CRM',
+      title: 'SBA Nexus',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: createRouter(

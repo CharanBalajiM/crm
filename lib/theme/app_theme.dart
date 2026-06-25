@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sba_crm/constants/color_constant.dart';
+import 'package:sba_crm/constants/size_constant.dart';
 
 class AppTheme {
   static ThemeData get lightTheme {
@@ -70,7 +71,7 @@ class AppTheme {
         iconTheme: IconThemeData(color: ColorConstant.primary),
         titleTextStyle: TextStyle(
           color: ColorConstant.textPrimary,
-          fontSize: 20,
+          fontSize: SizeConstants.textLargeMedium,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -80,7 +81,7 @@ class AppTheme {
         color: ColorConstant.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: ColorConstant.border, width: 1),
         ),
         shadowColor: Colors.black.withAlpha(13), // ~5% opacity
@@ -94,7 +95,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
@@ -107,7 +108,7 @@ class AppTheme {
           side: const BorderSide(color: ColorConstant.primary),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
@@ -130,19 +131,19 @@ class AppTheme {
           vertical: 16,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: ColorConstant.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: ColorConstant.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: ColorConstant.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: ColorConstant.error),
         ),
         labelStyle: const TextStyle(color: ColorConstant.textSecondary),
@@ -165,12 +166,12 @@ class AppTheme {
             return const TextStyle(
               color: ColorConstant.primary,
               fontWeight: FontWeight.w600,
-              fontSize: 12,
+              fontSize: SizeConstants.textVVSmall,
             );
           }
           return const TextStyle(
             color: ColorConstant.textSecondary,
-            fontSize: 12,
+            fontSize: SizeConstants.textVVSmall,
           );
         }),
       ),

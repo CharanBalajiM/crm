@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 
 class SizeConstants {
   //text_size
+  static const double textXXLarge = 44.0;
   static const double textXLarge = 28.0;
   static const double textLarge = 24.0;
+  static const double textXMedium = 22.0;
+  static const double textLargeMedium = 20.0;
   static const double textMedium = 18.0;
   static const double textSmall = 16.0;
   static const double textRegular = 15.0;
   static const double textVSmall = 14.0;
   static const double textSemiSmall = 13.0;
   static const double textVVSmall = 12.0;
+  static const double textSemiTiny = 11.0;
   static const double textTiny = 10.0;
   static const double textMicro = 9.0;
 

@@ -1,156 +1,117 @@
-# UI/UX Design System Specification
+# Sree Balaji CRM - UI/UX Theme & Design Guidelines
 
 ## Overview
 
-The UI of **Sree Balaji CRM** should follow the same visual identity as the company's visiting card.
+The UI should reflect the identity of **Sree Balaji Advertising**, a trusted family business established in **2000**.
 
-The application should feel like an established business management system rather than a modern startup dashboard. The focus is on **simplicity, trust, elegance, and professionalism**.
+The application should feel like a premium internal business management system—not a generic Flutter CRUD application or a colorful startup dashboard.
 
-Design inspiration comes from:
+### Design Inspiration
 
 - Apple
-- Notion
 - Linear
+- Notion
 - Stripe Dashboard
 - Material 3 (Customized)
 
-Avoid flashy colors, gradients, oversized cards, or excessive animations.
+---
+
+# Design Philosophy
+
+The application should communicate:
+
+- Trust
+- Professionalism
+- Elegance
+- Simplicity
+- Heritage
+- Premium Quality
+
+The design should use generous whitespace, subtle colors, and excellent typography.
 
 ---
 
-# Design Principles
-
-The UI should communicate:
-
-- Professional
-- Premium
-- Minimal
-- Elegant
-- Calm
-- Trustworthy
-
-The interface should have plenty of whitespace and avoid visual clutter.
-
----
-
-# Color Palette
+# Visual Theme
 
 ## Primary Color
 
-Use a deep forest green similar to the company's branding.
+Use the company's forest green.
 
-```dart
-Primary Color
+```text
 #1F5E4A
 ```
 
-Used for:
+Use for:
 
 - Primary Buttons
 - FAB
-- Selected Navigation Items
+- Active Navigation
 - Icons
-- Active Chips
-- Highlights
+- Status Highlights
+- Section Accents
 
 ---
 
 ## Background
 
-```dart
+Use an off-white background.
+
+```text
 #FAFAF8
 ```
 
-Use an off-white background instead of pure white to create a softer and more premium appearance.
+Avoid pure white backgrounds.
 
 ---
 
 ## Surface
 
-```dart
+```text
 #FFFFFF
 ```
 
-Used for:
-
-- Cards
-- Dialogs
-- Bottom Sheets
+Cards and dialogs.
 
 ---
 
 ## Surface Variant
 
-```dart
+```text
 #F5F2EB
 ```
 
-Used for:
-
-- Light Containers
-- Secondary Cards
-- Empty States
+Use for highlighted containers and secondary cards.
 
 ---
 
 ## Border
 
-```dart
+```text
 #E8E8E3
 ```
 
-Very subtle borders only where necessary.
-
----
-
-## Divider
-
-```dart
-#D8D8D2
-```
+Very subtle borders.
 
 ---
 
 ## Text Colors
 
-Primary Text
+Primary
 
-```dart
+```text
 #1E1E1E
 ```
 
-Secondary Text
+Secondary
 
-```dart
+```text
 #6E6E6E
 ```
 
-Disabled Text
+Disabled
 
-```dart
+```text
 #A0A0A0
-```
-
----
-
-## Status Colors
-
-Success
-
-```dart
-#2E7D32
-```
-
-Warning
-
-```dart
-#C48A00
-```
-
-Error
-
-```dart
-#B3261E
 ```
 
 ---
@@ -159,23 +120,19 @@ Error
 
 ## Headings
 
-Use one of the following:
+Use:
 
 - Cormorant Garamond
+
+or
+
 - Libre Baskerville
 
-These fonts reflect the elegant style of the business branding.
-
-Examples
-
-- Dashboard
-- Customers
-- Orders
-- Profile
+These match the elegant branding.
 
 ---
 
-## Body Text
+## Body
 
 Use:
 
@@ -185,27 +142,6 @@ or
 
 - Manrope
 
-These fonts provide excellent readability while maintaining a premium appearance.
-
----
-
-# Spacing
-
-The application should use generous spacing.
-
-Recommended spacing scale
-
-```text
-4
-8
-12
-16
-24
-32
-```
-
-Avoid cramped layouts.
-
 ---
 
 # Border Radius
@@ -213,46 +149,36 @@ Avoid cramped layouts.
 Cards
 
 ```text
-16 px
+20px
 ```
 
 Buttons
 
 ```text
-10 px
-```
-
-Dialogs
-
-```text
-16 px
+12px
 ```
 
 Text Fields
 
 ```text
-12 px
+14px
 ```
 
 ---
 
 # Shadows
 
-Use extremely soft shadows.
+Use only soft shadows.
+
+Avoid heavy elevation.
 
 Example
 
 ```text
-Blur Radius
+Blur: 12
 
-12
-
-Opacity
-
-5%
+Opacity: 5%
 ```
-
-Avoid heavy elevation.
 
 ---
 
@@ -262,123 +188,201 @@ Use
 
 Material Symbols Rounded (Filled)
 
-Do not use outlined icons unless specifically required.
-
-Icons should use the primary green color where appropriate.
+Avoid outlined icons.
 
 ---
 
-# Buttons
+# Dashboard Layout
 
-Primary Button
+Instead of displaying identical statistic cards, establish a clear visual hierarchy.
 
-- Forest Green Background
-- White Text
-- Rounded Corners
+## Layout
 
-Secondary Button
+```
+Hero Header
 
-- White Background
-- Green Border
-- Green Text
+↓
 
-Text Button
+Primary KPI Card
 
-- Green Text Only
+↓
 
----
+Secondary KPI Cards
 
-# Cards
+↓
 
-Cards should be clean with plenty of whitespace.
+Quick Actions
 
-Avoid adding unnecessary icons or decorations.
-
-Example
-
----
-
-ABC Engineering College
-
-Principal
-
-Mr. Ramesh
-
-Last Order
-
-12 April 2026
-
----
-
-Cards should feel lightweight and readable.
-
----
-
-# Dashboard
-
-The dashboard should present business information clearly.
-
-Use small statistic cards.
-
-Example
-
----
-
-Customers
-
-48
-
-+2 This Month
-
----
+↓
 
 Recent Orders
 
+↓
+
 Recent Customers
+
+↓
 
 Activity Timeline
 
-Everything should be easy to scan at a glance.
+↓
+
+Portfolio Preview
+```
 
 ---
 
-# Bottom Navigation
+# Hero Header
 
-Style
+The dashboard should begin with a branded header.
 
-- White Background
-- Green Selected Icon
-- Grey Unselected Icons
-- Minimal Labels
-- No excessive animations
+Contents
+
+- Greeting
+- Company Name
+- Company Slogan
+- Current Date
+- Notification Button
+
+Example
+
+```
+Good Morning, Arun 👋
+
+Sree Balaji Advertising
+
+Making You Visible Since 2000
+
+Wednesday • 25 June
+```
+
+The header should use the primary green background with white typography.
 
 ---
 
-# Floating Action Button
+# Dashboard Cards
 
-Use a single floating action button.
+Do not make every statistic card identical.
 
-Color
+## Primary Card
 
-Forest Green
+Highlight the most important KPI.
 
-Icon
+Example
 
-White Add Icon
+```
+Active Orders
 
-Expands to
+12
 
-- Create Customer
-- Create Order
+3 Currently in Design
+```
+
+This card should be larger than the others.
+
+---
+
+## Secondary Cards
+
+Examples
+
+- Customers
+- Printing
+- Portfolio
+- Delivered Orders
+
+These should be smaller supporting cards.
+
+---
+
+# Status Colors
+
+Each order status should have its own subtle color.
+
+| Status     | Color  |
+| ---------- | ------ |
+| Inquiry    | Grey   |
+| Design     | Amber  |
+| Printing   | Blue   |
+| Dispatched | Purple |
+| Delivered  | Green  |
+
+Do not use the same green for every status.
+
+---
+
+# Quick Actions
+
+Place directly below dashboard statistics.
+
+Include
+
+- New Customer
+- New Order
+- Add Portfolio
+
+These should be displayed as rounded action buttons.
+
+---
+
+# Recent Orders
+
+Cards should contain
+
+- Customer Name
+- Product
+- Quantity
+- Due Date
+- Status Badge
+
+Example
+
+```
+ABC Engineering College
+
+Admission Board
+
+150 Pieces
+
+Due Tomorrow
+
+[ Printing ]
+```
+
+Avoid clutter.
+
+---
+
+# Recent Customers
+
+Display
+
+- Initial Avatar
+- Institution Name
+- Category
+- Last Order
+
+Generate avatars using customer initials instead of placeholder images.
+
+Example
+
+```
+AE
+
+ABC Engineering College
+
+College
+```
 
 ---
 
 # Activity Timeline
 
-The timeline should resemble a clean activity feed.
+Display recent business activity.
 
 Example
 
+```
 Today
 
 ✔ Order Created
@@ -387,7 +391,7 @@ ABC Engineering College
 
 09:30 AM
 
----
+--------------------------
 
 Yesterday
 
@@ -396,73 +400,103 @@ Yesterday
 XYZ School
 
 03:15 PM
+```
+
+This should resemble a professional activity feed.
 
 ---
 
-Use simple dividers and timestamps.
+# Portfolio Preview
+
+Show recently completed projects.
+
+Each card should display
+
+- Cover Image
+- Customer Name
+- Product
+- Completion Date
+
+---
+
+# Bottom Navigation
+
+Five navigation items
+
+- Dashboard
+- Customers
+- Orders
+- Portfolio
+- Profile
+
+Design
+
+- White Background
+- Green Selected Icon
+- Grey Unselected Icons
+- Minimal Labels
+- Smooth Selection Animation
+
+---
+
+# Floating Action Button
+
+Use an Extended FAB.
+
+```
++ New
+```
+
+Expands to
+
+- Create Customer
+- Create Order
 
 ---
 
 # Search
 
-Search bars should be minimal.
+Search bars should have
 
-Rounded corners.
-
-Light grey background.
-
-Leading search icon.
-
-No heavy borders.
+- Rounded Corners
+- Light Grey Background
+- Search Icon
+- No Heavy Borders
 
 ---
 
 # Forms
 
-Use Material 3 text fields.
+Use Material 3 input fields.
 
-Consistent spacing between fields.
+Maintain consistent spacing.
 
-Clear labels.
-
-Minimal helper text.
+Provide clear labels.
 
 Validation messages should use the error color.
 
 ---
 
-# Tables & Lists
-
-Avoid dense tables.
-
-Prefer modern list cards with clear hierarchy.
-
-Display only important information.
-
-Use detail screens for additional information.
-
----
-
 # Empty States
 
-Every empty screen should include
+Each empty screen should contain
 
-- Minimal illustration or icon
-- Short title
-- Small description
-- Primary action button
+- Minimal Illustration
+- Title
+- Short Description
+- Primary Action Button
 
 Example
 
+```
 No Orders Yet
 
-Create your first order to start managing customer requests.
+Create your first order to begin managing customer requests.
+```
 
 ---
 
 # Animations
-
-Animations should be subtle.
 
 Allowed
 
@@ -474,21 +508,21 @@ Avoid
 
 - Bounce
 - Elastic
-- Oversized transitions
-- Flashy effects
+- Flashy Effects
+
+Animations should feel subtle and premium.
 
 ---
 
-# Overall Visual Style
+# Overall User Experience
 
-The application should feel like software built for a business that has been operating successfully since 2000.
+The CRM should feel like software built for a business with over two decades of trust and experience.
 
-The design should prioritize:
+Every screen should prioritize:
 
-- Trust
-- Simplicity
 - Readability
+- Simplicity
+- Consistency
 - Professionalism
-- Long-term usability
 
-The CRM should feel like a premium internal business application rather than a colorful marketing app.
+The interface should leave users with the impression that the application is stable, polished, and designed specifically for Sree Balaji Advertising.
