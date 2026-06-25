@@ -51,6 +51,7 @@ class MainNavigationShell extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         leading: isProfileRoute
             ? IconButton(
                 icon: const Icon(
@@ -60,49 +61,9 @@ class MainNavigationShell extends StatelessWidget {
                 onPressed: () => context.go(RouterConstant.dashboardRoute),
               )
             : null,
-        title: Row(
+        title: const Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: ColorConstant.primary.withAlpha(20),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.blur_on_rounded,
-                color: ColorConstant.primary,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontFamily: 'Cormorant Garamond',
-                  fontSize: SizeConstants.textXMedium,
-                  fontWeight: FontWeight.bold,
-                ),
-                children: [
-                  TextSpan(
-                    text: 'SBA ',
-                    style: TextStyle(
-                      color: ColorConstant.textPrimary,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  TextSpan(
-                    text: 'NEXUS',
-                    style: TextStyle(
-                      color: ColorConstant.primary,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          children: [AnimatedLogo()],
         ),
         actions: [
           IconButton(
@@ -151,6 +112,81 @@ class MainNavigationShell extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class AnimatedLogo extends StatefulWidget {
+  const AnimatedLogo({super.key});
+
+  @override
+  State<AnimatedLogo> createState() => _AnimatedLogoState();
+}
+
+class _AnimatedLogoState extends State<AnimatedLogo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4000),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) {
+            return LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              stops: const [0.3, 0.5, 0.7],
+              colors: [
+                Colors.transparent,
+                Colors.white.withAlpha(200),
+                Colors.transparent,
+              ],
+              transform: _SlidingGradientTransform(
+                slidePercent: _controller.value,
+              ),
+            ).createShader(bounds);
+          },
+          child: child,
+        );
+      },
+      child: Image.asset(
+        'assets/images/sba_nexus_logo.png',
+        height: 150,
+        fit: BoxFit.cover,
+      ),
+    );
+  }
+}
+
+class _SlidingGradientTransform extends GradientTransform {
+  final double slidePercent;
+
+  const _SlidingGradientTransform({required this.slidePercent});
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    return Matrix4.translationValues(
+      bounds.width * (slidePercent * 2 - 1),
+      0.0,
+      0.0,
     );
   }
 }
