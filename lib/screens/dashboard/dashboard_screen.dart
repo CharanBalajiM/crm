@@ -199,7 +199,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       SizedBox(width: 4),
                       Text(
-                        'Designing: 3',
+                        'Yet to Pay: 3',
                         style: TextStyle(
                           fontSize: SizeConstants.textSemiTiny,
                           fontWeight: FontWeight.bold,
@@ -258,13 +258,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           color: Colors.blue,
         ),
         _buildSecondaryStatCard(
-          label: 'At Designing',
+          label: 'Designing',
           value: '24',
           icon: Icons.brush_rounded,
           color: Colors.amber,
         ),
         _buildSecondaryStatCard(
-          label: 'At Printing',
+          label: 'Printing',
           value: '5',
           icon: Icons.print_rounded,
           color: Colors.indigo,
@@ -501,7 +501,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          order['product']!,
+                          order['customer']!,
                           style: const TextStyle(
                             fontSize: SizeConstants.textRegular,
                             fontWeight: FontWeight.bold,
@@ -512,12 +512,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(height: 4),
                         AutoSizeText(
-                          '${order['customer']!} • ${order['quantity']!} • ${order['due']!}',
+                          '${order['product']!}\n${order['quantity']!}',
                           style: const TextStyle(
                             fontSize: SizeConstants.textSemiSmall,
                             color: ColorConstant.textSecondary,
                           ),
-                          maxLines: 1,
+                          maxLines: 2,
                           minFontSize: 10,
                         ),
                       ],
@@ -654,7 +654,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  // Info Column
+                  // Aligned Info & Billing Column
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,10 +667,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             color: ColorConstant.textPrimary,
                           ),
                           maxLines: 1,
-                          minFontSize: 11,
+                          minFontSize: 6,
                         ),
                         const SizedBox(height: 6),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -681,16 +682,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 color: catColor.withAlpha(20),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text(
+                              child: AutoSizeText(
                                 cat,
                                 style: TextStyle(
                                   fontSize: SizeConstants.textMicro,
                                   fontWeight: FontWeight.bold,
                                   color: catColor,
                                 ),
+                                maxLines: 1,
+                                minFontSize: 5,
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            AutoSizeText(
+                              customer['totalBilling']!,
+                              style: const TextStyle(
+                                fontSize: SizeConstants.textVSmall,
+                                fontWeight: FontWeight.bold,
+                                color: ColorConstant.textPrimary,
+                              ),
+                              maxLines: 1,
+                              minFontSize: 6,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
                             Icon(
                               Icons.shopping_bag_outlined,
                               size: 13,
@@ -699,12 +716,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Text(
+                            AutoSizeText(
                               customer['ordersCount']!,
                               style: const TextStyle(
                                 fontSize: SizeConstants.textSemiSmall,
                                 color: ColorConstant.textSecondary,
                               ),
+                              maxLines: 1,
+                              minFontSize: 6,
                             ),
                           ],
                         ),
@@ -712,33 +731,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // Billing Info
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'TOTAL BILLING',
-                        style: TextStyle(
-                          fontSize: SizeConstants.textMicro - 1,
-                          fontWeight: FontWeight.bold,
-                          color: ColorConstant.textSecondary.withValues(
-                            alpha: 0.8,
-                          ),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        customer['totalBilling']!,
-                        style: const TextStyle(
-                          fontSize: SizeConstants.textVSmall,
-                          fontWeight: FontWeight.bold,
-                          color: ColorConstant.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 4),
                   const Icon(
                     Icons.chevron_right_rounded,
                     color: ColorConstant.textDisabled,
