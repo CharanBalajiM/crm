@@ -3,6 +3,10 @@ import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:sba_crm/widgets/search_filter_field.dart';
 import 'package:sba_crm/widgets/custom_screen_layout.dart';
+import 'package:sba_crm/widgets/fade_in_slide.dart';
+import 'package:sba_crm/widgets/scale_on_press.dart';
+import 'package:sba_crm/widgets/float_animation.dart';
+import 'package:sba_crm/widgets/success_dialog.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 
@@ -382,6 +386,10 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                       _applyFilters();
                                     });
                                     Navigator.pop(context);
+                                    SuccessDialog.show(
+                                      context,
+                                      'Order saved successfully!',
+                                    );
                                   }
                                 },
                                 child: const Text('Save Order'),
@@ -1257,17 +1265,21 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SearchFilterField(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FadeInSlide(
+              delay: const Duration(milliseconds: 50),
+              child: SearchFilterField(
                 controller: _searchController,
                 hintText: 'Search orders, clients...',
               ),
-              const SizedBox(height: 16),
-              // Status Chips Row
-              SizedBox(
+            ),
+            const SizedBox(height: 16),
+            // Status Chips Row
+            FadeInSlide(
+              delay: const Duration(milliseconds: 100),
+              child: SizedBox(
                 height: 38,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
@@ -1311,33 +1323,38 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 16),
-              // Orders Cards List
-              if (_filteredOrders.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
+            ),
+            const SizedBox(height: 16),
+            // Orders Cards List
+            if (_filteredOrders.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FloatAnimation(
+                      child: Icon(
                         Icons.assignment_turned_in_rounded,
                         size: 48,
                         color: ColorConstant.textSecondary,
                       ),
-                      SizedBox(height: 12),
-                      Text(
-                        'No orders found matching criteria',
-                        style: TextStyle(
-                          fontSize: SizeConstants.textVSmall,
-                          color: ColorConstant.textSecondary,
-                        ),
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'No orders found matching criteria',
+                      style: TextStyle(
+                        fontSize: SizeConstants.textVSmall,
+                        color: ColorConstant.textSecondary,
                       ),
-                    ],
-                  ),
-                )
-              else
-                ListView.separated(
+                    ),
+                  ],
+                ),
+              )
+            else
+              FadeInSlide(
+                delay: const Duration(milliseconds: 150),
+                child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: _filteredOrders.length,
@@ -1347,113 +1364,118 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                     final order = _filteredOrders[index];
                     final statusColor = _getStatusColor(order['status']!);
 
-                    return InkWell(
-                      onTap: () => _showOrderDetailSheet(order),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: ColorConstant.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: ColorConstant.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  order['id']!,
-                                  style: const TextStyle(
-                                    fontSize: SizeConstants.textTiny,
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorConstant.textSecondary,
+                    return FadeInSlide(
+                      delay: Duration(milliseconds: 200 + index * 30),
+                      child: ScaleOnPress(
+                        onTap: () => _showOrderDetailSheet(order),
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: ColorConstant.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: ColorConstant.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    order['id']!,
+                                    style: const TextStyle(
+                                      fontSize: SizeConstants.textTiny,
+                                      fontWeight: FontWeight.bold,
+                                      color: ColorConstant.textSecondary,
+                                    ),
                                   ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: statusColor.withAlpha(20),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      if (order['status'] == 'Printing')
-                                        Container(
-                                          width: 6,
-                                          height: 6,
-                                          margin: const EdgeInsets.only(
-                                            right: 4,
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: statusColor.withAlpha(20),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        if (order['status'] == 'Printing')
+                                          Container(
+                                            width: 6,
+                                            height: 6,
+                                            margin: const EdgeInsets.only(
+                                              right: 4,
+                                            ),
+                                            decoration: const BoxDecoration(
+                                              color: Colors.blue,
+                                              shape: BoxShape.circle,
+                                            ),
                                           ),
-                                          decoration: const BoxDecoration(
-                                            color: Colors.blue,
-                                            shape: BoxShape.circle,
+                                        Text(
+                                          order['status']!,
+                                          style: TextStyle(
+                                            fontSize:
+                                                SizeConstants.textMicro + 1,
+                                            fontWeight: FontWeight.bold,
+                                            color: statusColor,
                                           ),
                                         ),
-                                      Text(
-                                        order['status']!,
-                                        style: TextStyle(
-                                          fontSize: SizeConstants.textMicro + 1,
-                                          fontWeight: FontWeight.bold,
-                                          color: statusColor,
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              order['clientName']!,
-                              style: const TextStyle(
-                                fontSize: SizeConstants.textVSmall,
-                                fontWeight: FontWeight.bold,
-                                color: ColorConstant.textPrimary,
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              order['product']!,
-                              style: const TextStyle(
-                                fontSize: SizeConstants.textTiny,
-                                color: ColorConstant.textSecondary,
-                                fontWeight: FontWeight.w500,
+                              const SizedBox(height: 8),
+                              Text(
+                                order['clientName']!,
+                                style: const TextStyle(
+                                  fontSize: SizeConstants.textVSmall,
+                                  fontWeight: FontWeight.bold,
+                                  color: ColorConstant.textPrimary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '${order['qty']} unit(s)',
-                                  style: const TextStyle(
-                                    fontSize: SizeConstants.textTiny,
-                                    color: ColorConstant.textSecondary,
-                                  ),
+                              const SizedBox(height: 2),
+                              Text(
+                                order['product']!,
+                                style: const TextStyle(
+                                  fontSize: SizeConstants.textTiny,
+                                  color: ColorConstant.textSecondary,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                Text(
-                                  order['amount']!,
-                                  style: const TextStyle(
-                                    fontSize: SizeConstants.textVSmall,
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorConstant.textPrimary,
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${order['qty']} unit(s)',
+                                    style: const TextStyle(
+                                      fontSize: SizeConstants.textTiny,
+                                      color: ColorConstant.textSecondary,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                  Text(
+                                    order['amount']!,
+                                    style: const TextStyle(
+                                      fontSize: SizeConstants.textVSmall,
+                                      fontWeight: FontWeight.bold,
+                                      color: ColorConstant.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
                   },
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -1480,9 +1502,49 @@ class StatusDragTrack extends StatefulWidget {
   State<StatusDragTrack> createState() => _StatusDragTrackState();
 }
 
-class _StatusDragTrackState extends State<StatusDragTrack> {
+class _StatusDragTrackState extends State<StatusDragTrack>
+    with TickerProviderStateMixin {
   double? dragX;
   String? localStatus;
+
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
+
+  late AnimationController _snapController;
+  late Animation<double> _snapAnimation;
+  double _snapStart = 0.0;
+  double _snapTarget = 0.0;
+  int _targetIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
+
+    _pulseAnimation = Tween<double>(begin: 0.0, end: 8.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+
+    _snapController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+
+    _snapAnimation = CurvedAnimation(
+      parent: _snapController,
+      curve: Curves.elasticOut,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _snapController.dispose();
+    super.dispose();
+  }
 
   Map<String, String> _getTimelineDateTime(
     int index,
@@ -1493,14 +1555,11 @@ class _StatusDragTrackState extends State<StatusDragTrack> {
       return {'date': '—', 'time': '—'};
     }
 
-    // Parse the date part. Example: "24 Jun 2026"
     final parts = baseDate.split(' ');
     final dayStr = parts.isNotEmpty ? parts[0] : '24';
     final monthStr = parts.length > 1 ? parts[1] : 'Jun';
     final int baseDay = int.tryParse(dayStr) ?? 24;
 
-    // Calculate simulated day and time
-    // Subtracting days for earlier timeline nodes to make it look realistic.
     int simulatedDay = baseDay - (activeIndex - index);
     if (simulatedDay < 1) {
       simulatedDay = 1;
@@ -1508,7 +1567,6 @@ class _StatusDragTrackState extends State<StatusDragTrack> {
 
     final formattedDate = '$simulatedDay $monthStr';
 
-    // A clean list of simulated times for timeline points
     final times = [
       '09:00 AM',
       '11:30 AM',
@@ -1533,211 +1591,232 @@ class _StatusDragTrackState extends State<StatusDragTrack> {
         final trackWidth = constraints.maxWidth;
         final stepWidth = trackWidth / (widget.statuses.length);
 
-        // Calculate thumb center position
-        final double thumbPositionX =
-            dragX ?? (stepWidth * (activeIndex + 0.5) - 20);
+        return AnimatedBuilder(
+          animation: Listenable.merge([_pulseAnimation, _snapAnimation]),
+          builder: (context, child) {
+            double thumbPositionX;
+            if (_snapController.isAnimating) {
+              thumbPositionX =
+                  _snapStart +
+                  (_snapTarget - _snapStart) * _snapAnimation.value;
+            } else {
+              thumbPositionX = dragX ?? (stepWidth * (activeIndex + 0.5) - 20);
+            }
 
-        return Column(
-          children: [
-            Container(
-              height: 52,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: ColorConstant.background,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: ColorConstant.border),
-              ),
-              child: Stack(
-                alignment: Alignment.centerLeft,
-                children: [
-                  // Background Track Line (all categories)
-                  Positioned(
-                    left: stepWidth * 0.5,
-                    right: stepWidth * 0.5,
-                    child: Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: ColorConstant.border,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+            return Column(
+              children: [
+                Container(
+                  height: 52,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: ColorConstant.background,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: ColorConstant.border),
                   ),
-
-                  // Active Progress Line (from index 0 to thumb)
-                  Positioned(
-                    left: stepWidth * 0.5,
-                    width: (thumbPositionX + 20 - (stepWidth * 0.5)).clamp(
-                      0,
-                      trackWidth,
-                    ),
-                    child: Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: activeColor.withAlpha(120),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-
-                  // Node Dots
-                  ...List.generate(widget.statuses.length, (index) {
-                    final status = widget.statuses[index];
-                    final bool isVisited = index <= activeIndex;
-                    final nodeColor = isVisited
-                        ? widget.getStatusColor(status)
-                        : ColorConstant.textDisabled;
-
-                    return Positioned(
-                      left: stepWidth * (index + 0.5) - 6,
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: nodeColor,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                      ),
-                    );
-                  }),
-
-                  // Draggable Thumb
-                  Positioned(
-                    left: thumbPositionX,
-                    child: GestureDetector(
-                      onHorizontalDragStart: (details) {
-                        setState(() {
-                          localStatus = widget.currentStatus;
-                          dragX = stepWidth * (activeIndex + 0.5) - 20;
-                        });
-                      },
-                      onHorizontalDragUpdate: (details) {
-                        setState(() {
-                          dragX = (dragX! + details.delta.dx).clamp(
-                            stepWidth * 0.5 - 20,
-                            trackWidth - stepWidth * 0.5 - 20,
-                          );
-                          final double relativeX = dragX! + 20;
-                          int closestIndex =
-                              ((relativeX - (stepWidth * 0.5)) / stepWidth)
-                                  .round()
-                                  .clamp(0, widget.statuses.length - 1);
-                          localStatus = widget.statuses[closestIndex];
-                        });
-                      },
-                      onHorizontalDragEnd: (details) {
-                        final double relativeX = dragX! + 20;
-                        int closestIndex =
-                            ((relativeX - (stepWidth * 0.5)) / stepWidth)
-                                .round()
-                                .clamp(0, widget.statuses.length - 1);
-                        widget.onStatusChanged(widget.statuses[closestIndex]);
-                        setState(() {
-                          dragX = null;
-                          localStatus = null;
-                        });
-                      },
-                      onHorizontalDragCancel: () {
-                        setState(() {
-                          dragX = null;
-                          localStatus = null;
-                        });
-                      },
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: activeColor,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: activeColor.withAlpha(80),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          border: Border.all(color: Colors.white, width: 3),
-                        ),
-                        child: const Icon(
-                          Icons.swap_horiz_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            // Timeline Dates, Status Labels, and Times under nodes
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: List.generate(widget.statuses.length, (index) {
-                final status = widget.statuses[index];
-                final isCurrent = status == currentStatus;
-                final bool isVisited = index <= activeIndex;
-                final dateTime = _getTimelineDateTime(
-                  index,
-                  activeIndex,
-                  widget.orderDate,
-                );
-
-                return SizedBox(
-                  width: stepWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
                     children: [
-                      Text(
-                        dateTime['date']!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: isVisited
-                              ? ColorConstant.textSecondary
-                              : ColorConstant.textDisabled,
-                          fontWeight: isCurrent
-                              ? FontWeight.bold
-                              : FontWeight.normal,
+                      // Background Track Line
+                      Positioned(
+                        left: stepWidth * 0.5,
+                        right: stepWidth * 0.5,
+                        child: Container(
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: ColorConstant.border,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        status,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: isCurrent ? 11 : 9.5,
-                          fontWeight: isCurrent
-                              ? FontWeight.bold
-                              : FontWeight.w500,
-                          color: isCurrent
-                              ? widget.getStatusColor(status)
-                              : ColorConstant.textSecondary,
+
+                      // Active Progress Line
+                      Positioned(
+                        left: stepWidth * 0.5,
+                        width: (thumbPositionX + 20 - (stepWidth * 0.5)).clamp(
+                          0,
+                          trackWidth,
+                        ),
+                        child: Container(
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: activeColor.withAlpha(120),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        dateTime['time']!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: isVisited
-                              ? ColorConstant.textSecondary
-                              : ColorConstant.textDisabled,
-                          fontWeight: isCurrent
-                              ? FontWeight.bold
-                              : FontWeight.normal,
+
+                      // Node Dots
+                      ...List.generate(widget.statuses.length, (index) {
+                        final status = widget.statuses[index];
+                        final bool isVisited = index <= activeIndex;
+                        final nodeColor = isVisited
+                            ? widget.getStatusColor(status)
+                            : ColorConstant.textDisabled;
+
+                        return Positioned(
+                          left: stepWidth * (index + 0.5) - 6,
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: nodeColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                          ),
+                        );
+                      }),
+
+                      // Draggable Thumb
+                      Positioned(
+                        left: thumbPositionX,
+                        child: GestureDetector(
+                          onHorizontalDragStart: (details) {
+                            _snapController.stop();
+                            setState(() {
+                              localStatus = widget.currentStatus;
+                              dragX = stepWidth * (activeIndex + 0.5) - 20;
+                            });
+                          },
+                          onHorizontalDragUpdate: (details) {
+                            setState(() {
+                              dragX = (dragX! + details.delta.dx).clamp(
+                                stepWidth * 0.5 - 20,
+                                trackWidth - stepWidth * 0.5 - 20,
+                              );
+                              final double relativeX = dragX! + 20;
+                              int closestIndex =
+                                  ((relativeX - (stepWidth * 0.5)) / stepWidth)
+                                      .round()
+                                      .clamp(0, widget.statuses.length - 1);
+                              localStatus = widget.statuses[closestIndex];
+                            });
+                          },
+                          onHorizontalDragEnd: (details) {
+                            final double relativeX = dragX! + 20;
+                            int closestIndex =
+                                ((relativeX - (stepWidth * 0.5)) / stepWidth)
+                                    .round()
+                                    .clamp(0, widget.statuses.length - 1);
+
+                            _snapStart = dragX!;
+                            _snapTarget = stepWidth * (closestIndex + 0.5) - 20;
+                            _targetIndex = closestIndex;
+
+                            _snapController.forward(from: 0.0).then((_) {
+                              widget.onStatusChanged(
+                                widget.statuses[_targetIndex],
+                              );
+                              setState(() {
+                                dragX = null;
+                                localStatus = null;
+                              });
+                            });
+                          },
+                          onHorizontalDragCancel: () {
+                            setState(() {
+                              dragX = null;
+                              localStatus = null;
+                            });
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: activeColor,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: activeColor.withAlpha(100),
+                                  blurRadius: 8 + _pulseAnimation.value,
+                                  spreadRadius: _pulseAnimation.value * 0.3,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                              border: Border.all(color: Colors.white, width: 3),
+                            ),
+                            child: const Icon(
+                              Icons.swap_horiz_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                );
-              }),
-            ),
-          ],
+                ),
+                const SizedBox(height: 10),
+                // Timeline Dates, Status Labels, and Times under nodes
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: List.generate(widget.statuses.length, (index) {
+                    final status = widget.statuses[index];
+                    final isCurrent = status == currentStatus;
+                    final bool isVisited = index <= activeIndex;
+                    final dateTime = _getTimelineDateTime(
+                      index,
+                      activeIndex,
+                      widget.orderDate,
+                    );
+
+                    return SizedBox(
+                      width: stepWidth,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            dateTime['date']!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 8,
+                              color: isVisited
+                                  ? ColorConstant.textSecondary
+                                  : ColorConstant.textDisabled,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            status,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: isCurrent ? 11 : 9.5,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
+                              color: isCurrent
+                                  ? widget.getStatusColor(status)
+                                  : ColorConstant.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            dateTime['time']!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 8,
+                              color: isVisited
+                                  ? ColorConstant.textSecondary
+                                  : ColorConstant.textDisabled,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            );
+          },
         );
       },
     );

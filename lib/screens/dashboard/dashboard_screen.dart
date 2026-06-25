@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:auto_size_text/auto_size_text.dart';
+import 'package:sba_crm/widgets/fade_in_slide.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -20,68 +21,112 @@ class _DashboardScreenState extends State<DashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Primary KPI Card (Premium Analytics Card with Sparkline)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Welcome Charan!',
-                  style: const TextStyle(
-                    fontSize: SizeConstants.textLarge,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.5,
-                    color: ColorConstant.textPrimary,
+            FadeInSlide(
+              delay: const Duration(milliseconds: 50),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Welcome Charan!',
+                    style: const TextStyle(
+                      fontSize: SizeConstants.textLarge,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -0.5,
+                      color: ColorConstant.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Monitor and track your business activities here',
-                  style: const TextStyle(
-                    fontSize: SizeConstants.textVSmall,
-                    color: ColorConstant.textSecondary,
+                  const SizedBox(height: 4),
+                  Text(
+                    'Monitor and track your business activities here',
+                    style: const TextStyle(
+                      fontSize: SizeConstants.textVSmall,
+                      color: ColorConstant.textSecondary,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _buildPrimaryKPICard(),
-            const SizedBox(height: 20),
-
-            // 2. Secondary KPI Grid
-            Text(
-              'Quick Glance',
-              style: const TextStyle(
-                fontSize: SizeConstants.textMedium,
-                fontWeight: FontWeight.bold,
-                letterSpacing: -0.5,
-                color: ColorConstant.textPrimary,
+                ],
               ),
             ),
             const SizedBox(height: 14),
-            _buildSecondaryKPIGrid(),
+            FadeInSlide(
+              delay: const Duration(milliseconds: 100),
+              child: _buildPrimaryKPICard(),
+            ),
+            const SizedBox(height: 20),
+
+            // 2. Secondary KPI Grid
+            FadeInSlide(
+              delay: const Duration(milliseconds: 150),
+              child: Text(
+                'Quick Glance',
+                style: const TextStyle(
+                  fontSize: SizeConstants.textMedium,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.5,
+                  color: ColorConstant.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            FadeInSlide(
+              delay: const Duration(milliseconds: 200),
+              child: _buildSecondaryKPIGrid(),
+            ),
             const SizedBox(height: 28),
 
             // 3. Activity Timeline
-            _buildSectionHeader('Activity Timeline'),
-            const SizedBox(height: 14),
-            _buildActivityTimeline(),
+            FadeInSlide(
+              delay: const Duration(milliseconds: 250),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeader('Activity Timeline'),
+                  const SizedBox(height: 14),
+                  _buildActivityTimeline(),
+                ],
+              ),
+            ),
             const SizedBox(height: 20),
 
             // 4. Recent Orders
-            _buildSectionHeader('Recent Orders'),
-            const SizedBox(height: 14),
-            _buildRecentOrders(),
+            FadeInSlide(
+              delay: const Duration(milliseconds: 300),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeader('Recent Orders'),
+                  const SizedBox(height: 14),
+                  _buildRecentOrders(),
+                ],
+              ),
+            ),
             const SizedBox(height: 28),
 
             // 5. Recent Customers
-            _buildSectionHeader('Recent Customers'),
-            const SizedBox(height: 14),
-            _buildRecentCustomers(),
+            FadeInSlide(
+              delay: const Duration(milliseconds: 350),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeader('Recent Customers'),
+                  const SizedBox(height: 14),
+                  _buildRecentCustomers(),
+                ],
+              ),
+            ),
             const SizedBox(height: 28),
 
             // 6. Portfolio Preview
-            _buildSectionHeader('Portfolio Preview'),
-            const SizedBox(height: 14),
-            _buildPortfolioPreview(),
+            FadeInSlide(
+              delay: const Duration(milliseconds: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeader('Portfolio Preview'),
+                  const SizedBox(height: 14),
+                  _buildPortfolioPreview(),
+                ],
+              ),
+            ),
             const SizedBox(height: 32),
           ],
         ),

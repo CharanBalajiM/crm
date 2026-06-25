@@ -4,6 +4,10 @@ import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:sba_crm/widgets/search_filter_field.dart';
 import 'package:sba_crm/widgets/custom_screen_layout.dart';
+import 'package:sba_crm/widgets/fade_in_slide.dart';
+import 'package:sba_crm/widgets/scale_on_press.dart';
+import 'package:sba_crm/widgets/float_animation.dart';
+import 'package:sba_crm/widgets/success_dialog.dart';
 
 class CustomerManagementScreen extends StatefulWidget {
   const CustomerManagementScreen({super.key});
@@ -443,6 +447,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                                       _applyFilters();
                                     });
                                     Navigator.pop(context);
+                                    SuccessDialog.show(context, 'Customer saved successfully!');
                                   }
                                 },
                                 child: const Text('Save Customer'),
@@ -1318,17 +1323,21 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SearchFilterField(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FadeInSlide(
+              delay: const Duration(milliseconds: 50),
+              child: SearchFilterField(
                 controller: _searchController,
                 hintText: 'Search by client name, category...',
               ),
-              const SizedBox(height: 16),
-              // Category Filter Chips
-              SizedBox(
+            ),
+            const SizedBox(height: 16),
+            // Category Filter Chips
+            FadeInSlide(
+              delay: const Duration(milliseconds: 100),
+              child: SizedBox(
                 height: 38,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
@@ -1376,33 +1385,38 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 16),
-              _filteredCustomers.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
+            ),
+            const SizedBox(height: 16),
+            _filteredCustomers.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const FloatAnimation(
+                            child: Icon(
                               Icons.search_off_rounded,
                               size: 48,
                               color: ColorConstant.textDisabled,
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'No customers found',
-                              style: TextStyle(
-                                fontSize: SizeConstants.textVSmall,
-                                fontWeight: FontWeight.bold,
-                                color: ColorConstant.textSecondary,
-                              ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No customers found',
+                            style: TextStyle(
+                              fontSize: SizeConstants.textVSmall,
+                              fontWeight: FontWeight.bold,
+                              color: ColorConstant.textSecondary,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    )
-                  : Card(
+                    ),
+                  )
+                : FadeInSlide(
+                    delay: const Duration(milliseconds: 150),
+                    child: Card(
                       margin: const EdgeInsets.only(bottom: 16),
                       clipBehavior: Clip.antiAlias,
                       child: ListView.separated(
@@ -1421,148 +1435,152 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                           final cat = customer['category']!;
                           final catColor = _getCategoryColor(cat);
 
-                          return InkWell(
-                            onTap: () => _showCustomerDetailSheet(customer),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 12.0,
-                                horizontal: 16.0,
-                              ),
-                              child: Row(
-                                children: [
-                                  // Initials Avatar
-                                  Container(
-                                    padding: const EdgeInsets.all(2),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          catColor,
-                                          catColor.withAlpha(50),
+                          return FadeInSlide(
+                            delay: Duration(milliseconds: 200 + index * 30),
+                            child: ScaleOnPress(
+                              onTap: () => _showCustomerDetailSheet(customer),
+                              child: Container(
+                                color: Colors.transparent,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12.0,
+                                  horizontal: 16.0,
+                                ),
+                                child: Row(
+                                  children: [
+                                    // Initials Avatar
+                                    Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            catColor,
+                                            catColor.withAlpha(50),
+                                          ],
+                                        ),
+                                      ),
+                                      child: CircleAvatar(
+                                        backgroundColor: ColorConstant.surface,
+                                        foregroundColor: catColor,
+                                        radius: 20,
+                                        child: Text(
+                                          customer['initials']!,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: SizeConstants.textSemiSmall,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    // Aligned Info & Billing Column
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          AutoSizeText(
+                                            customer['name']!,
+                                            style: const TextStyle(
+                                              fontSize: SizeConstants.textVSmall,
+                                              fontWeight: FontWeight.bold,
+                                              color: ColorConstant.textPrimary,
+                                            ),
+                                            maxLines: 1,
+                                            minFontSize: 6,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1.5,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: catColor.withAlpha(20),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: AutoSizeText(
+                                                  cat,
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        SizeConstants.textMicro,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: catColor,
+                                                  ),
+                                                  maxLines: 1,
+                                                  minFontSize: 5,
+                                                ),
+                                              ),
+                                              AutoSizeText(
+                                                customer['totalBilling']!,
+                                                style: const TextStyle(
+                                                  fontSize:
+                                                      SizeConstants.textVSmall,
+                                                  fontWeight: FontWeight.bold,
+                                                  color:
+                                                      ColorConstant.textPrimary,
+                                                ),
+                                                maxLines: 1,
+                                                minFontSize: 6,
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.shopping_bag_outlined,
+                                                    size: 13,
+                                                    color: ColorConstant
+                                                        .textSecondary
+                                                        .withValues(alpha: 0.7),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  AutoSizeText(
+                                                    customer['ordersCount']!,
+                                                    style: const TextStyle(
+                                                      fontSize: SizeConstants
+                                                          .textSemiSmall,
+                                                      color: ColorConstant
+                                                          .textSecondary,
+                                                    ),
+                                                    maxLines: 1,
+                                                    minFontSize: 6,
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(width: 12),
+                                            ],
+                                          ),
                                         ],
                                       ),
                                     ),
-                                    child: CircleAvatar(
-                                      backgroundColor: ColorConstant.surface,
-                                      foregroundColor: catColor,
-                                      radius: 20,
-                                      child: Text(
-                                        customer['initials']!,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: SizeConstants.textSemiSmall,
-                                        ),
-                                      ),
+                                    const SizedBox(width: 12),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: ColorConstant.textDisabled,
                                     ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  // Aligned Info & Billing Column
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        AutoSizeText(
-                                          customer['name']!,
-                                          style: const TextStyle(
-                                            fontSize: SizeConstants.textVSmall,
-                                            fontWeight: FontWeight.bold,
-                                            color: ColorConstant.textPrimary,
-                                          ),
-                                          maxLines: 1,
-                                          minFontSize: 6,
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 1.5,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: catColor.withAlpha(20),
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                              child: AutoSizeText(
-                                                cat,
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      SizeConstants.textMicro,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: catColor,
-                                                ),
-                                                maxLines: 1,
-                                                minFontSize: 5,
-                                              ),
-                                            ),
-                                            AutoSizeText(
-                                              customer['totalBilling']!,
-                                              style: const TextStyle(
-                                                fontSize:
-                                                    SizeConstants.textVSmall,
-                                                fontWeight: FontWeight.bold,
-                                                color:
-                                                    ColorConstant.textPrimary,
-                                              ),
-                                              maxLines: 1,
-                                              minFontSize: 6,
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  Icons.shopping_bag_outlined,
-                                                  size: 13,
-                                                  color: ColorConstant
-                                                      .textSecondary
-                                                      .withValues(alpha: 0.7),
-                                                ),
-                                                const SizedBox(width: 4),
-                                                AutoSizeText(
-                                                  customer['ordersCount']!,
-                                                  style: const TextStyle(
-                                                    fontSize: SizeConstants
-                                                        .textSemiSmall,
-                                                    color: ColorConstant
-                                                        .textSecondary,
-                                                  ),
-                                                  maxLines: 1,
-                                                  minFontSize: 6,
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(width: 12),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  const Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: ColorConstant.textDisabled,
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           );
                         },
                       ),
                     ),
-            ],
-          ),
+                  ),
+          ],
         ),
       ),
     );

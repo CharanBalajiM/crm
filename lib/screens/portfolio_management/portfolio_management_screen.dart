@@ -5,6 +5,10 @@ import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:sba_crm/widgets/search_filter_field.dart';
 import 'package:sba_crm/widgets/custom_screen_layout.dart';
+import 'package:sba_crm/widgets/fade_in_slide.dart';
+import 'package:sba_crm/widgets/scale_on_press.dart';
+import 'package:sba_crm/widgets/float_animation.dart';
+import 'package:sba_crm/widgets/success_dialog.dart';
 
 class PortfolioManagementScreen extends StatefulWidget {
   const PortfolioManagementScreen({super.key});
@@ -252,7 +256,9 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: _getTagColor(project['tag']!).withAlpha(20),
+                                color: _getTagColor(
+                                  project['tag']!,
+                                ).withAlpha(20),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -957,6 +963,10 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
                                       _applyFilters();
                                     });
                                     Navigator.pop(context);
+                                    SuccessDialog.show(
+                                      context,
+                                      'Showcase added to portfolio successfully!',
+                                    );
                                   }
                                 },
                                 child: const Text(
@@ -993,99 +1003,110 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Search Field
-            SearchFilterField(
-              controller: _searchController,
-              hintText: 'Search campaigns or clients...',
-              onChanged: _applyFilters,
+            FadeInSlide(
+              delay: const Duration(milliseconds: 50),
+              child: SearchFilterField(
+                controller: _searchController,
+                hintText: 'Search campaigns or clients...',
+                onChanged: _applyFilters,
+              ),
             ),
             const SizedBox(height: 16),
             // Category Filter Chips
-            SizedBox(
-              height: 38,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _tags.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final tag = _tags[index];
-                  final isSelected = tag == _selectedTag;
-                  final tagColor = tag == 'All'
-                      ? ColorConstant.primary
-                      : _getTagColor(tag);
+            FadeInSlide(
+              delay: const Duration(milliseconds: 100),
+              child: SizedBox(
+                height: 38,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _tags.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final tag = _tags[index];
+                    final isSelected = tag == _selectedTag;
+                    final tagColor = tag == 'All'
+                        ? ColorConstant.primary
+                        : _getTagColor(tag);
 
-                  return ChoiceChip(
-                    label: Text(
-                      tag,
-                      style: TextStyle(
-                        color: isSelected
-                            ? Colors.white
-                            : ColorConstant.textSecondary,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        fontSize: SizeConstants.textSemiSmall,
+                    return ChoiceChip(
+                      label: Text(
+                        tag,
+                        style: TextStyle(
+                          color: isSelected
+                              ? Colors.white
+                              : ColorConstant.textSecondary,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          fontSize: SizeConstants.textSemiSmall,
+                        ),
                       ),
-                    ),
-                    selected: isSelected,
-                    selectedColor: tagColor,
-                    backgroundColor: ColorConstant.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(
-                        color: isSelected
-                            ? Colors.transparent
-                            : ColorConstant.border,
-                        width: 1,
+                      selected: isSelected,
+                      selectedColor: tagColor,
+                      backgroundColor: ColorConstant.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color: isSelected
+                              ? Colors.transparent
+                              : ColorConstant.border,
+                          width: 1,
+                        ),
                       ),
-                    ),
-                    onSelected: (selected) {
-                      if (selected) {
-                        _onTagSelected(tag);
-                      }
-                    },
-                  );
-                },
+                      onSelected: (selected) {
+                        if (selected) {
+                          _onTagSelected(tag);
+                        }
+                      },
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 16),
             // Projects Grid
-            Expanded(
-              child: _filteredProjects.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
+            _filteredProjects.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const FloatAnimation(
+                            child: Icon(
                               Icons.photo_library_outlined,
                               size: 64,
                               color: ColorConstant.textDisabled,
                             ),
-                            const SizedBox(height: 16),
-                            const Text(
-                              'No Campaigns Found',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: ColorConstant.textPrimary,
-                              ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'No Campaigns Found',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: ColorConstant.textPrimary,
                             ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Try adjusting your filters or search keywords.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: ColorConstant.textSecondary,
-                              ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Try adjusting your filters or search keywords.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: ColorConstant.textSecondary,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    )
-                  : GridView.builder(
+                    ),
+                  )
+                : FadeInSlide(
+                    delay: const Duration(milliseconds: 150),
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 24.0),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1102,114 +1123,120 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
                             ? imagesStr.split(';').first
                             : '';
 
-                        return GestureDetector(
-                          onTap: () => _showProjectDetailSheet(project),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: ColorConstant.surface,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: ColorConstant.border),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.02),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Cover Image
-                                Expanded(
-                                  child: Container(
-                                    width: double.infinity,
-                                    decoration: BoxDecoration(
-                                      color: ColorConstant.background,
-                                      border: Border(
-                                        bottom: BorderSide(
-                                          color: ColorConstant.border,
+                        return FadeInSlide(
+                          delay: Duration(milliseconds: 200 + index * 30),
+                          child: ScaleOnPress(
+                            onTap: () => _showProjectDetailSheet(project),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: ColorConstant.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: ColorConstant.border),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.02),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Cover Image
+                                  Expanded(
+                                    child: Container(
+                                      width: double.infinity,
+                                      decoration: BoxDecoration(
+                                        color: ColorConstant.background,
+                                        border: Border(
+                                          bottom: BorderSide(
+                                            color: ColorConstant.border,
+                                          ),
                                         ),
                                       ),
+                                      child: coverImage.isNotEmpty
+                                          ? _buildImageWidget(coverImage)
+                                          : const Center(
+                                              child: Icon(
+                                                Icons.image_rounded,
+                                                color: Colors.grey,
+                                              ),
+                                            ),
                                     ),
-                                    child: coverImage.isNotEmpty
-                                        ? _buildImageWidget(coverImage)
-                                        : const Center(
-                                            child: Icon(
-                                              Icons.image_rounded,
-                                              color: Colors.grey,
+                                  ),
+                                  // Content Block
+                                  Padding(
+                                    padding: const EdgeInsets.all(12.0),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _getTagColor(
+                                              project['tag']!,
+                                            ).withAlpha(20),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
                                             ),
                                           ),
-                                  ),
-                                ),
-                                // Content Block
-                                Padding(
-                                  padding: const EdgeInsets.all(12.0),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _getTagColor(project['tag']!)
-                                              .withAlpha(20),
-                                          borderRadius: BorderRadius.circular(
-                                            4,
+                                          child: Text(
+                                            project['tag']!,
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: _getTagColor(
+                                                project['tag']!,
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                        child: Text(
-                                          project['tag']!,
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          project['customer']!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: ColorConstant.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          project['product']!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: ColorConstant.textSecondary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          project['date']!,
                                           style: TextStyle(
                                             fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                            color: _getTagColor(project['tag']!),
+                                            color: ColorConstant.textDisabled,
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        project['customer']!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: ColorConstant.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        project['product']!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: ColorConstant.textSecondary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        project['date']!,
-                                        style: TextStyle(
-                                          fontSize: 9,
-                                          color: ColorConstant.textDisabled,
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         );
                       },
                     ),
-            ),
+                  ),
           ],
         ),
       ),
