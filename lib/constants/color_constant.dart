@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 
 class ColorConstant {
-  static const Color background = Color(0xFF0C091F);
-  static const Color cardBg = Color(0xFF15122C);
-  static const Color cardBorder = Color(0xFF28234D);
-  static const Color primary = Color(0xFF7F56D9);
-  static const Color primaryLight = Color(0xFF9E77ED);
+  // Primary color (Deep Forest Green)
+  static const Color primary = Color(0xFF1F5E4A);
 
-  static const Color textPrimary = Colors.white;
-  static const Color textLight = Colors.white;
-  static const Color textMuted = Color(0xFF94A3B8);
+  // Backgrounds
+  static const Color background = Color(0xFFFAFAF8);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceVariant = Color(0xFFF5F2EB);
 
-  static const Color accentCyan = Color(0xFF05C77E);
-  static const Color accentPink = Color(0xFFE31B8C);
-  static const Color accentPurple = Color(0xFF9061F9);
-  static const Color accentAmber = Colors.amber;
-  static const Color gridLine = Color(0xFF1E1B4B);
+  // Borders & Dividers
+  static const Color border = Color(0xFFE8E8E3);
+  static const Color divider = Color(0xFFD8D8D2);
+
+  // Text Colors
+  static const Color textPrimary = Color(0xFF1E1E1E);
+  static const Color textSecondary = Color(0xFF6E6E6E);
+  static const Color textDisabled = Color(0xFFA0A0A0);
+
+  // Status Colors
+  static const Color success = Color(0xFF2E7D32);
+  static const Color warning = Color(0xFFC48A00);
+  static const Color error = Color(0xFFB3261E);
 }
