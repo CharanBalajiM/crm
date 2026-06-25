@@ -3,6 +3,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:sba_crm/widgets/search_filter_field.dart';
+import 'package:sba_crm/widgets/custom_screen_layout.dart';
 
 class CustomerManagementScreen extends StatefulWidget {
   const CustomerManagementScreen({super.key});
@@ -1309,58 +1310,18 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      behavior: HitTestBehavior.translucent,
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 20.0),
+    return CustomScreenLayout(
+      title: 'Customers',
+      subtitle: '${_filteredCustomers.length} active profiles',
+      buttonLabel: 'Add Client',
+      onButtonPressed: _showAddCustomerSheet,
+      child: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Row with count and Add CTA
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Customers',
-                        style: TextStyle(
-                          fontSize: SizeConstants.textLarge,
-                          fontWeight: FontWeight.bold,
-                          color: ColorConstant.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${_filteredCustomers.length} active profiles',
-                        style: TextStyle(
-                          fontSize: SizeConstants.textVSmall,
-                          color: ColorConstant.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: _showAddCustomerSheet,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Add Client'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: SizeConstants.textVSmall,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              // Styled Search Input
               SearchFilterField(
                 controller: _searchController,
                 hintText: 'Search by client name, category...',

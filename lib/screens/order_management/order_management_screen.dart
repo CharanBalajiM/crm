@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:sba_crm/widgets/search_filter_field.dart';
+import 'package:sba_crm/widgets/custom_screen_layout.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 
@@ -1248,57 +1249,18 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      behavior: HitTestBehavior.translucent,
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 20.0),
+    return CustomScreenLayout(
+      title: 'Orders',
+      subtitle: '${_filteredOrders.length} active campaigns',
+      buttonLabel: 'Add Order',
+      onButtonPressed: _showAddOrderSheet,
+      child: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Orders',
-                        style: TextStyle(
-                          fontSize: SizeConstants.textLarge,
-                          fontWeight: FontWeight.bold,
-                          color: ColorConstant.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${_filteredOrders.length} active campaigns',
-                        style: TextStyle(
-                          fontSize: SizeConstants.textVSmall,
-                          color: ColorConstant.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: _showAddOrderSheet,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Add Order'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: SizeConstants.textVSmall,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
               SearchFilterField(
                 controller: _searchController,
                 hintText: 'Search orders, clients...',
