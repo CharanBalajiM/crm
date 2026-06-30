@@ -45,21 +45,27 @@ GoRouter createRouter({required String initialLocation}) {
             path: RouterConstant.customerManagementRoute,
             pageBuilder: (context, state) => _fadeRoutePage(
               key: state.pageKey,
-              child: const CustomerManagementScreen(),
+              child: CustomerManagementScreen(
+                action: state.uri.queryParameters['action'],
+              ),
             ),
           ),
           GoRoute(
             path: RouterConstant.orderManagementRoute,
             pageBuilder: (context, state) => _fadeRoutePage(
               key: state.pageKey,
-              child: const OrderManagementScreen(),
+              child: OrderManagementScreen(
+                action: state.uri.queryParameters['action'],
+              ),
             ),
           ),
           GoRoute(
             path: RouterConstant.portfolioManagementRoute,
             pageBuilder: (context, state) => _fadeRoutePage(
               key: state.pageKey,
-              child: const PortfolioManagementScreen(),
+              child: PortfolioManagementScreen(
+                action: state.uri.queryParameters['action'],
+              ),
             ),
           ),
           GoRoute(

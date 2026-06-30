@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/router_constant.dart';
-import 'package:sba_crm/constants/size_constant.dart';
+import 'package:sba_crm/widgets/main_shell/fab_registry.dart';
+import 'package:sba_crm/widgets/main_shell/liquid_dial_fab.dart';
 
 class MainNavigationShell extends StatelessWidget {
   final GoRouterState state;
@@ -85,7 +86,66 @@ class MainNavigationShell extends StatelessWidget {
           const SizedBox(width: 8),
         ],
       ),
-      body: child,
+      body: Stack(
+        children: [
+          child,
+          ValueListenableBuilder<bool>(
+            valueListenable: fabExpandedNotifier,
+            builder: (context, expanded, _) {
+              return IgnorePointer(
+                ignoring: !expanded,
+                child: AnimatedOpacity(
+                  opacity: expanded ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 250),
+                  child: GestureDetector(
+                    onTap: () => fabExpandedNotifier.value = false,
+                    child: Container(
+                      color: Colors.black.withValues(alpha: 0.4),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          if (!isProfileRoute)
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.bottomRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16.0, bottom: 16.0),
+                  child: () {
+                    final selectedIndex = _getSelectedIndex();
+                    FabConfig? config;
+
+                    if (selectedIndex == 0) {
+                      return const SizedBox.shrink();
+                    } else if (selectedIndex == 1) {
+                      config = FabConfig(
+                        icon: Icons.person_add_alt_1_rounded,
+                        tooltip: 'Add Client',
+                        onPressed: () => context.go(
+                          '${RouterConstant.customerManagementRoute}?action=add',
+                        ),
+                      );
+                    } else if (selectedIndex == 2) {
+                      config = FabConfig(
+                        icon: Icons.add_shopping_cart_rounded,
+                        tooltip: 'Add Order',
+                        onPressed: () => context.go(
+                          '${RouterConstant.orderManagementRoute}?action=add',
+                        ),
+                      );
+                    } else if (selectedIndex == 3) {
+                      return const SizedBox.shrink();
+                    }
+
+                    return LiquidDialFab(config: config);
+                  }(),
+                ),
+              ),
+            ),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _getSelectedIndex(),
         onDestinationSelected: (index) => _onItemTapped(context, index),

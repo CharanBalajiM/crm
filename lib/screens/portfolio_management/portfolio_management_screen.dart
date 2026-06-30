@@ -8,10 +8,11 @@ import 'package:sba_crm/widgets/custom_screen_layout.dart';
 import 'package:sba_crm/widgets/fade_in_slide.dart';
 import 'package:sba_crm/widgets/scale_on_press.dart';
 import 'package:sba_crm/widgets/float_animation.dart';
-import 'package:sba_crm/widgets/success_dialog.dart';
+import 'package:sba_crm/services/mock_db.dart';
 
 class PortfolioManagementScreen extends StatefulWidget {
-  const PortfolioManagementScreen({super.key});
+  final String? action;
+  const PortfolioManagementScreen({super.key, this.action});
 
   @override
   State<PortfolioManagementScreen> createState() =>
@@ -19,52 +20,7 @@ class PortfolioManagementScreen extends StatefulWidget {
 }
 
 class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
-  final List<Map<String, String>> _allProjects = [
-    {
-      'id': 'PRJ-001',
-      'customer': 'ABC Engineering College',
-      'product': 'Admission Board Printing',
-      'date': '20 Jun 2026',
-      'tag': 'Sunpack Sign',
-      'description':
-          'Designed and distributed 10,000 premium sunpack admission boards for outdoor campus marketing campaign.',
-      'images':
-          'https://images.unsplash.com/photo-1626785774573-4b799315345d?w=400&auto=format&fit=crop&q=60;https://images.unsplash.com/photo-1542744094-3a31f103e35f?w=400&auto=format&fit=crop&q=60',
-    },
-    {
-      'id': 'PRJ-002',
-      'customer': 'Sri Krishna Hospital',
-      'product': 'Directional Signboards',
-      'date': '18 Jun 2026',
-      'tag': 'Signboard',
-      'description':
-          'Fabricated high-durability acrylic signboards for hospital building directions and gate signages.',
-      'images':
-          'https://images.unsplash.com/photo-1542744094-3a31f103e35f?w=400&auto=format&fit=crop&q=60;https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&auto=format&fit=crop&q=60',
-    },
-    {
-      'id': 'PRJ-003',
-      'customer': 'Kova Brands',
-      'product': 'Branded Corporate Clothing',
-      'date': '15 Jun 2026',
-      'tag': 'Clothing',
-      'description':
-          'Custom embroidery and screen printing for client employees, delivering 150 customized high-quality cotton T-Shirts.',
-      'images':
-          'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=400&auto=format&fit=crop&q=60',
-    },
-    {
-      'id': 'PRJ-004',
-      'customer': 'Vignesh School',
-      'product': 'Prospectus Brochure Design',
-      'date': '10 Jun 2026',
-      'tag': 'Brochure',
-      'description':
-          '8-page graphic prospectus design outlining curriculum details and fee structures for academic year admissions.',
-      'images':
-          'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=400&auto=format&fit=crop&q=60;https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=400&auto=format&fit=crop&q=60',
-    },
-  ];
+  List<Map<String, String>> get _allProjects => getPortfolioProjects();
 
   List<Map<String, String>> _filteredProjects = [];
   String _selectedTag = 'All';
@@ -82,8 +38,8 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _filteredProjects = List.from(_allProjects);
     _searchController.addListener(_applyFilters);
+    _applyFilters();
   }
 
   @override
@@ -194,6 +150,7 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.8,
@@ -608,394 +565,11 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
     });
   }
 
-  void _showAddProjectSheet() {
-    final formKey = GlobalKey<FormState>();
-    String customer = '';
-    String product = '';
-    String description = '';
-    String tag = 'Sunpack Sign';
-    List<String> selectedPaths = [];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.85,
-          minChildSize: 0.5,
-          maxChildSize: 0.98,
-          expand: false,
-          builder: (context, scrollController) {
-            return StatefulBuilder(
-              builder: (context, setModalState) {
-                return Container(
-                  decoration: const BoxDecoration(
-                    color: ColorConstant.surface,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 24.0,
-                  ),
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MediaQuery.of(context).viewInsets.bottom,
-                      ),
-                      child: Form(
-                        key: formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Add Showcase Project',
-                                  style: TextStyle(
-                                    fontSize: SizeConstants.textMedium,
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorConstant.textPrimary,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  icon: const Icon(Icons.close_rounded),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-                            // Customer Name
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Customer Name',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter customer name'
-                                  : null,
-                              onSaved: (value) => customer = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            // Product Name
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Product / Service Name',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter product name'
-                                  : null,
-                              onSaved: (value) => product = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            // Tag Category Dropdown
-                            DropdownButtonFormField<String>(
-                              value: tag,
-                              decoration: InputDecoration(
-                                labelText: 'Category Type',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              items: _tags.where((t) => t != 'All').map((
-                                String value,
-                              ) {
-                                return DropdownMenuItem<String>(
-                                  value: value,
-                                  child: Text(value),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  tag = val;
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Description
-                            TextFormField(
-                              maxLines: 3,
-                              decoration: InputDecoration(
-                                labelText: 'Project Description',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              onSaved: (value) =>
-                                  description = (value ?? '').trim(),
-                            ),
-                            const SizedBox(height: 24),
-                            // Pick Images Section
-                            const Text(
-                              'Showcase Photos',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              height: 90,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: selectedPaths.length + 1,
-                                itemBuilder: (context, index) {
-                                  if (index == selectedPaths.length) {
-                                    return GestureDetector(
-                                      onTap: () {
-                                        showModalBottomSheet(
-                                          context: context,
-                                          backgroundColor: Colors.transparent,
-                                          builder: (sheetCtx) {
-                                            return Container(
-                                              decoration: const BoxDecoration(
-                                                color: ColorConstant.surface,
-                                                borderRadius:
-                                                    BorderRadius.vertical(
-                                                      top: Radius.circular(20),
-                                                    ),
-                                              ),
-                                              padding: const EdgeInsets.all(20),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  ListTile(
-                                                    leading: const Icon(
-                                                      Icons
-                                                          .photo_library_rounded,
-                                                      color:
-                                                          ColorConstant.primary,
-                                                    ),
-                                                    title: const Text(
-                                                      'Choose from Gallery',
-                                                    ),
-                                                    onTap: () async {
-                                                      Navigator.pop(sheetCtx);
-                                                      final picker =
-                                                          ImagePicker();
-                                                      final XFile?
-                                                      image = await picker
-                                                          .pickImage(
-                                                            source: ImageSource
-                                                                .gallery,
-                                                          );
-                                                      if (image != null) {
-                                                        setModalState(() {
-                                                          selectedPaths.add(
-                                                            image.path,
-                                                          );
-                                                        });
-                                                      }
-                                                    },
-                                                  ),
-                                                  ListTile(
-                                                    leading: const Icon(
-                                                      Icons.camera_alt_rounded,
-                                                      color:
-                                                          ColorConstant.primary,
-                                                    ),
-                                                    title: const Text(
-                                                      'Take a Photo',
-                                                    ),
-                                                    onTap: () async {
-                                                      Navigator.pop(sheetCtx);
-                                                      final picker =
-                                                          ImagePicker();
-                                                      final XFile? image =
-                                                          await picker
-                                                              .pickImage(
-                                                                source:
-                                                                    ImageSource
-                                                                        .camera,
-                                                              );
-                                                      if (image != null) {
-                                                        setModalState(() {
-                                                          selectedPaths.add(
-                                                            image.path,
-                                                          );
-                                                        });
-                                                      }
-                                                    },
-                                                  ),
-                                                ],
-                                              ),
-                                            );
-                                          },
-                                        );
-                                      },
-                                      child: Container(
-                                        width: 90,
-                                        height: 90,
-                                        margin: const EdgeInsets.only(right: 8),
-                                        decoration: BoxDecoration(
-                                          color: ColorConstant.background,
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          border: Border.all(
-                                            color: ColorConstant.border,
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.add_photo_alternate_rounded,
-                                          color: ColorConstant.primary,
-                                          size: 28,
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  final path = selectedPaths[index];
-                                  return Stack(
-                                    children: [
-                                      Container(
-                                        width: 90,
-                                        height: 90,
-                                        margin: const EdgeInsets.only(right: 8),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          border: Border.all(
-                                            color: ColorConstant.border,
-                                          ),
-                                        ),
-                                        clipBehavior: Clip.antiAlias,
-                                        child: Image.file(
-                                          File(path),
-                                          fit: BoxFit.cover,
-                                        ),
-                                      ),
-                                      Positioned(
-                                        top: 4,
-                                        right: 12,
-                                        child: GestureDetector(
-                                          onTap: () {
-                                            setModalState(() {
-                                              selectedPaths.removeAt(index);
-                                            });
-                                          },
-                                          child: Container(
-                                            padding: const EdgeInsets.all(2),
-                                            decoration: const BoxDecoration(
-                                              color: Colors.black54,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: const Icon(
-                                              Icons.close_rounded,
-                                              size: 12,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-                            // Submit Button
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: ColorConstant.primary,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  if (formKey.currentState!.validate()) {
-                                    formKey.currentState!.save();
-
-                                    // Generate a fake project entry
-                                    final now = DateTime.now();
-                                    final months = [
-                                      'Jan',
-                                      'Feb',
-                                      'Mar',
-                                      'Apr',
-                                      'May',
-                                      'Jun',
-                                      'Jul',
-                                      'Aug',
-                                      'Sep',
-                                      'Oct',
-                                      'Nov',
-                                      'Dec',
-                                    ];
-                                    final dateStr =
-                                        '${now.day} ${months[now.month - 1]} ${now.year}';
-
-                                    // If no image is picked, set a beautiful placeholder
-                                    final coverPath = selectedPaths.isNotEmpty
-                                        ? selectedPaths.join(';')
-                                        : 'https://images.unsplash.com/photo-1542744094-3a31f103e35f?w=400&auto=format&fit=crop&q=60';
-
-                                    final newProject = {
-                                      'id': 'PRJ-${_allProjects.length + 100}',
-                                      'customer': customer,
-                                      'product': product,
-                                      'date': dateStr,
-                                      'tag': tag,
-                                      'description': description,
-                                      'images': coverPath,
-                                    };
-
-                                    setState(() {
-                                      _allProjects.insert(0, newProject);
-                                      _applyFilters();
-                                    });
-                                    Navigator.pop(context);
-                                    SuccessDialog.show(
-                                      context,
-                                      'Showcase added to portfolio successfully!',
-                                    );
-                                  }
-                                },
-                                child: const Text(
-                                  'Add Showcase to Portfolio',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return CustomScreenLayout(
       title: 'Portfolio',
       subtitle: '${_filteredProjects.length} showcase campaigns',
-      buttonLabel: 'Add Showcase',
-      onButtonPressed: _showAddProjectSheet,
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,

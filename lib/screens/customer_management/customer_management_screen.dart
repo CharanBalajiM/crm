@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:sba_crm/constants/color_constant.dart';
+import 'package:sba_crm/constants/router_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:sba_crm/widgets/search_filter_field.dart';
 import 'package:sba_crm/widgets/custom_screen_layout.dart';
@@ -8,9 +9,12 @@ import 'package:sba_crm/widgets/fade_in_slide.dart';
 import 'package:sba_crm/widgets/scale_on_press.dart';
 import 'package:sba_crm/widgets/float_animation.dart';
 import 'package:sba_crm/widgets/success_dialog.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sba_crm/services/mock_db.dart';
 
 class CustomerManagementScreen extends StatefulWidget {
-  const CustomerManagementScreen({super.key});
+  final String? action;
+  const CustomerManagementScreen({super.key, this.action});
 
   @override
   State<CustomerManagementScreen> createState() =>
@@ -18,77 +22,7 @@ class CustomerManagementScreen extends StatefulWidget {
 }
 
 class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
-  final List<Map<String, String>> _allCustomers = [
-    {
-      'name': 'ABC Engineering College',
-      'initials': 'AE',
-      'category': 'College',
-      'phone': '+91 98765 43210',
-      'email': 'contact@abc.edu',
-      'ordersCount': '12 Orders',
-      'activeOrders': '0',
-      'totalBilling': '₹1,80,000000000',
-      'address': 'NH-47, Avinashi Road, Civil Aerodrome Post',
-      'location': 'Coimbatore, Tamil Nadu',
-      'comments':
-          'Spoke with dean today;Sent brochure proposal yesterday;Agreed on standard rates',
-    },
-    {
-      'name': 'Sri Krishna Hospital',
-      'initials': 'SK',
-      'category': 'Hospital',
-      'phone': '+91 94432 10987',
-      'email': 'info@srikrishna.org',
-      'ordersCount': '4 Orders',
-      'activeOrders': '0',
-      'totalBilling': '₹48,000',
-      'address': '102, Trichy Road, Ramanathapuram',
-      'location': 'Coimbatore, Tamil Nadu',
-      'comments':
-          'Requested price quote for banners;Awaiting response from purchasing department',
-    },
-    {
-      'name': 'Vignesh School',
-      'initials': 'VS',
-      'category': 'School',
-      'phone': '+91 95001 23456',
-      'email': 'admin@vignesh.edu',
-      'ordersCount': '8 Orders',
-      'activeOrders': '0',
-      'totalBilling': '₹62,000',
-      'address': 'Mettupalayam Road, Kavundampalayam',
-      'location': 'Coimbatore, Tamil Nadu',
-      'comments':
-          'Completed previous uniform branding work;Payment received in full',
-    },
-    {
-      'name': 'Kova Brands',
-      'initials': 'KB',
-      'category': 'Corporate',
-      'phone': '+91 99944 55667',
-      'email': 'marketing@kova.com',
-      'ordersCount': '15 Orders',
-      'activeOrders': '3',
-      'totalBilling': '₹2,50,000',
-      'address': 'TIDEL Park, Phase-I, Vilankurichi Road',
-      'location': 'Coimbatore, Tamil Nadu',
-      'comments':
-          'Negotiating new campaign pricing;Requires urgent deliverable by Friday',
-    },
-    {
-      'name': 'Sun Retailers',
-      'initials': 'SR',
-      'category': 'Retail',
-      'phone': '+91 91234 56789',
-      'email': 'orders@sunretail.in',
-      'ordersCount': '3 Orders',
-      'activeOrders': '1',
-      'totalBilling': '₹18,000',
-      'address': 'Cross Cut Road, Gandhipuram',
-      'location': 'Coimbatore, Tamil Nadu',
-      'comments': 'Regular walk-in customer;Preferred design samples shared',
-    },
-  ];
+  List<Map<String, String>> get _allCustomers => mockCustomers;
 
   List<Map<String, String>> _filteredCustomers = [];
   String _selectedCategory = 'All';
@@ -100,6 +34,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
     'School',
     'Corporate',
     'Retail',
+    'Others',
   ];
 
   @override
@@ -107,6 +42,21 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
     super.initState();
     _filteredCustomers = List.from(_allCustomers);
     _searchController.addListener(_applyFilters);
+    if (widget.action == 'add') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showAddCustomerSheet();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomerManagementScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.action == 'add' && oldWidget.action != 'add') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showAddCustomerSheet();
+      });
+    }
   }
 
   @override
@@ -169,6 +119,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.75,
@@ -447,7 +398,10 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                                       _applyFilters();
                                     });
                                     Navigator.pop(context);
-                                    SuccessDialog.show(context, 'Customer saved successfully!');
+                                    SuccessDialog.show(
+                                      context,
+                                      'Customer saved successfully!',
+                                    );
                                   }
                                 },
                                 child: const Text('Save Customer'),
@@ -464,7 +418,15 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
           },
         );
       },
-    );
+    ).then((_) {
+      if (mounted) {
+        final router = GoRouter.of(context);
+        final currentPath = router.routerDelegate.currentConfiguration.uri.path;
+        if (currentPath == RouterConstant.customerManagementRoute) {
+          context.go(RouterConstant.customerManagementRoute);
+        }
+      }
+    });
   }
 
   Widget _buildWorkSampleCard(String title, Color color, IconData icon) {
@@ -592,6 +554,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.75,
@@ -1318,8 +1281,6 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
     return CustomScreenLayout(
       title: 'Customers',
       subtitle: '${_filteredCustomers.length} active profiles',
-      buttonLabel: 'Add Client',
-      onButtonPressed: _showAddCustomerSheet,
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
@@ -1467,7 +1428,8 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                                           customer['initials']!,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            fontSize: SizeConstants.textSemiSmall,
+                                            fontSize:
+                                                SizeConstants.textSemiSmall,
                                           ),
                                         ),
                                       ),
@@ -1482,7 +1444,8 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                                           AutoSizeText(
                                             customer['name']!,
                                             style: const TextStyle(
-                                              fontSize: SizeConstants.textVSmall,
+                                              fontSize:
+                                                  SizeConstants.textVSmall,
                                               fontWeight: FontWeight.bold,
                                               color: ColorConstant.textPrimary,
                                             ),

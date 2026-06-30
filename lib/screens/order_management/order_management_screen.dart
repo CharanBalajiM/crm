@@ -9,82 +9,20 @@ import 'package:sba_crm/widgets/float_animation.dart';
 import 'package:sba_crm/widgets/success_dialog.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sba_crm/constants/router_constant.dart';
+import 'package:sba_crm/services/mock_db.dart';
 
 class OrderManagementScreen extends StatefulWidget {
-  const OrderManagementScreen({super.key});
+  final String? action;
+  const OrderManagementScreen({super.key, this.action});
 
   @override
   State<OrderManagementScreen> createState() => _OrderManagementScreenState();
 }
 
 class _OrderManagementScreenState extends State<OrderManagementScreen> {
-  final List<Map<String, String>> _allOrders = [
-    {
-      'id': 'ORD-1092',
-      'clientName': 'ABC Engineering College',
-      'product': 'Flyer Printing & Distribution',
-      'qty': '10000',
-      'amount': '₹1,80,000',
-      'date': '24 Jun 2026',
-      'status': 'Initiated',
-      'location': 'Coimbatore, Tamil Nadu',
-      'comments': 'Design proposal sent;Awaiting validation',
-      'images':
-          'https://images.unsplash.com/photo-1626785774573-4b799315345d?w=400&auto=format&fit=crop&q=60',
-    },
-    {
-      'id': 'ORD-1093',
-      'clientName': 'Kova Brands',
-      'product': 'T-Shirt Branding',
-      'qty': '150',
-      'amount': '₹45,000',
-      'date': '22 Jun 2026',
-      'status': 'Designing',
-      'location': 'TIDEL Park, Coimbatore',
-      'comments': 'Logo size confirmed;Slices generated',
-      'images':
-          'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=400&auto=format&fit=crop&q=60',
-    },
-    {
-      'id': 'ORD-1094',
-      'clientName': 'Sri Krishna Hospital',
-      'product': 'Flex Banners',
-      'qty': '20',
-      'amount': '₹12,000',
-      'date': '20 Jun 2026',
-      'status': 'Delivered',
-      'location': 'Ramanathapuram, Coimbatore',
-      'comments': 'Banners delivered to gate 3',
-      'images':
-          'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&auto=format&fit=crop&q=60',
-    },
-    {
-      'id': 'ORD-1095',
-      'clientName': 'Vignesh School',
-      'product': 'Brochure Design',
-      'qty': '1',
-      'amount': '₹5,000',
-      'date': '18 Jun 2026',
-      'status': 'Paid',
-      'location': 'Kavundampalayam, Coimbatore',
-      'comments': 'Payment received via UPI',
-      'images':
-          'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=400&auto=format&fit=crop&q=60',
-    },
-    {
-      'id': 'ORD-1096',
-      'clientName': 'Sun Retailers',
-      'product': 'LED Signboard',
-      'qty': '1',
-      'amount': '₹18,000',
-      'date': '15 Jun 2026',
-      'status': 'Printing',
-      'location': 'Gandhipuram, Coimbatore',
-      'comments': 'LED modules tested;Frames in assembly',
-      'images':
-          'https://images.unsplash.com/photo-1542744094-3a31f103e35f?w=400&auto=format&fit=crop&q=60',
-    },
-  ];
+  List<Map<String, String>> get _allOrders => mockOrders;
 
   List<Map<String, String>> _filteredOrders = [];
   String _selectedStatus = 'All';
@@ -99,11 +37,42 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     'Cancelled',
   ];
 
+  String _selectedSize = 'All';
+  final List<String> _sizes = const [
+    'All',
+    '1x1',
+    '1x1.5',
+    '1.5x2(24x16)',
+    '1.5x2(24x18)',
+    '2x2 (Square)',
+    '2x2 (Diamond)',
+    '2x3(24x32)',
+    '2x3(24x36)',
+    '2x4',
+  ];
+
+  final GlobalKey<PopupMenuButtonState<String>> _sizeMenuKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     _filteredOrders = List.from(_allOrders);
     _searchController.addListener(_applyFilters);
+    if (widget.action == 'add') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showAddOrderSheet();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OrderManagementScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.action == 'add' && oldWidget.action != 'add') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showAddOrderSheet();
+      });
+    }
   }
 
   @override
@@ -122,9 +91,27 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
             order['id']!.toLowerCase().contains(query);
         final matchesStatus =
             _selectedStatus == 'All' || order['status'] == _selectedStatus;
-        return matchesSearch && matchesStatus;
+        
+        final orderSize = _getOrderSize(order);
+        final matchesSize =
+            _selectedSize == 'All' || orderSize == _selectedSize;
+        return matchesSearch && matchesStatus && matchesSize;
       }).toList();
     });
+  }
+
+  String _getOrderSize(Map<String, String> order) {
+    final size = order['size'] ?? '';
+    if (size.isNotEmpty) return size;
+    
+    // Static fallback for hot-reload scenarios where database list memory is cached
+    final id = order['id'] ?? '';
+    if (id == 'ORD-1092') return '2x3(24x36)';
+    if (id == 'ORD-1093') return '1.5x2(24x18)';
+    if (id == 'ORD-1094') return '2x4';
+    if (id == 'ORD-1095') return '1x1';
+    if (id == 'ORD-1096') return '2x2 (Square)';
+    return '1x1';
   }
 
   void _onStatusSelected(String status) {
@@ -166,11 +153,13 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     String amount = '';
     String location = '';
     String status = 'Initiated';
+    String selectedSizeValue = '1x1';
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.75,
@@ -331,6 +320,38 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                               onSaved: (value) => location = value!.trim(),
                             ),
                             const SizedBox(height: 16),
+                            // Dropdown Size
+                            DropdownButtonFormField<String>(
+                              value: selectedSizeValue,
+                              decoration: InputDecoration(
+                                labelText: 'Order Size',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    SizeConstants.defaultBorderRadius - 2,
+                                  ),
+                                ),
+                                prefixIcon: const Icon(
+                                  Icons.aspect_ratio_rounded,
+                                ),
+                              ),
+                              items: _sizes
+                                  .where((s) => s != 'All')
+                                  .map(
+                                    (s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setModalState(() {
+                                    selectedSizeValue = val;
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 16),
                             // Dropdown Status
                             DropdownButtonFormField<String>(
                               value: status,
@@ -382,6 +403,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                         'date': 'Today',
                                         'status': status,
                                         'location': location,
+                                        'size': selectedSizeValue,
                                       });
                                       _applyFilters();
                                     });
@@ -406,7 +428,15 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
           },
         );
       },
-    );
+    ).then((_) {
+      if (mounted) {
+        final router = GoRouter.of(context);
+        final currentPath = router.routerDelegate.currentConfiguration.uri.path;
+        if (currentPath == RouterConstant.orderManagementRoute) {
+          context.go(RouterConstant.orderManagementRoute);
+        }
+      }
+    });
   }
 
   void _showOrderDetailSheet(Map<String, String> order) {
@@ -415,6 +445,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useRootNavigator: false,
       builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.85,
@@ -643,6 +674,24 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                               const SizedBox(width: 12),
                               Text(
                                 'Deliver to: ${order['location']}',
+                                style: const TextStyle(
+                                  fontSize: SizeConstants.textVSmall,
+                                  color: ColorConstant.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.aspect_ratio_rounded,
+                                color: ColorConstant.textSecondary,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                'Size: ${_getOrderSize(order)}',
                                 style: const TextStyle(
                                   fontSize: SizeConstants.textVSmall,
                                   color: ColorConstant.textPrimary,
@@ -1260,8 +1309,6 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     return CustomScreenLayout(
       title: 'Orders',
       subtitle: '${_filteredOrders.length} active campaigns',
-      buttonLabel: 'Add Order',
-      onButtonPressed: _showAddOrderSheet,
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
@@ -1283,12 +1330,96 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                 height: 38,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  itemCount: _statuses.length,
+                  itemCount: _statuses.length + 1,
                   separatorBuilder: (context, index) =>
                       const SizedBox(width: 8),
                   itemBuilder: (context, index) {
-                    final status = _statuses[index];
-                    final isSelected = _selectedStatus == status;
+                    if (index == 1) {
+                      final hasActiveSizeFilter = _selectedSize != 'All';
+                      final labelText = hasActiveSizeFilter
+                          ? 'Size: $_selectedSize'
+                          : 'Size';
+                      final isSelected = hasActiveSizeFilter;
+
+                      return PopupMenuButton<String>(
+                        key: _sizeMenuKey,
+                        onSelected: (size) {
+                          setState(() {
+                            _selectedSize = size;
+                          });
+                          _applyFilters();
+                        },
+                        itemBuilder: (context) {
+                          return _sizes.map((size) {
+                            return PopupMenuItem<String>(
+                              value: size,
+                              child: Row(
+                                children: [
+                                  if (_selectedSize == size)
+                                    const Icon(
+                                      Icons.check_rounded,
+                                      size: 18,
+                                      color: ColorConstant.primary,
+                                    )
+                                  else
+                                    const SizedBox(width: 18),
+                                  const SizedBox(width: 8),
+                                  Text(size),
+                                ],
+                              ),
+                            );
+                          }).toList();
+                        },
+                        child: ChoiceChip(
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                labelText,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : ColorConstant.textSecondary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  fontSize: SizeConstants.textSemiSmall,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.arrow_drop_down_rounded,
+                                size: 18,
+                                color: isSelected
+                                    ? Colors.white
+                                    : ColorConstant.textSecondary,
+                              ),
+                            ],
+                          ),
+                          selected: isSelected,
+                          selectedColor: ColorConstant.primary,
+                          backgroundColor: ColorConstant.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? Colors.transparent
+                                  : ColorConstant.border,
+                              width: 1,
+                            ),
+                          ),
+                          onSelected: (_) {
+                            _sizeMenuKey.currentState?.showButtonMenu();
+                          },
+                        ),
+                      );
+                    }
+
+                    final actualIndex = index > 1 ? index - 1 : index;
+                    final status = _statuses[actualIndex];
+                    final isSelected = actualIndex == 0
+                        ? (_selectedStatus == 'All' && _selectedSize == 'All')
+                        : _selectedStatus == status;
                     final statusColor = status == 'All'
                         ? ColorConstant.primary
                         : _getStatusColor(status);
@@ -1318,7 +1449,17 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                           width: 1,
                         ),
                       ),
-                      onSelected: (_) => _onStatusSelected(status),
+                      onSelected: (_) {
+                        if (actualIndex == 0) {
+                          setState(() {
+                            _selectedStatus = 'All';
+                            _selectedSize = 'All';
+                          });
+                          _applyFilters();
+                        } else {
+                          _onStatusSelected(status);
+                        }
+                      },
                     );
                   },
                 ),
