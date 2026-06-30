@@ -10,7 +10,9 @@ import 'package:sba_crm/widgets/scale_on_press.dart';
 import 'package:sba_crm/widgets/float_animation.dart';
 import 'package:sba_crm/widgets/success_dialog.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sba_crm/services/mock_db.dart';
+import 'dart:async';
+import 'package:sba_crm/services/firestore_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class CustomerManagementScreen extends StatefulWidget {
   final String? action;
@@ -22,16 +24,18 @@ class CustomerManagementScreen extends StatefulWidget {
 }
 
 class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
-  List<Map<String, String>> get _allCustomers => mockCustomers;
+  List<Map<String, String>> _allCustomersList = [];
+  List<Map<String, String>> get _allCustomers => _allCustomersList;
+  StreamSubscription? _customersSubscription;
 
   List<Map<String, String>> _filteredCustomers = [];
   String _selectedCategory = 'All';
   final TextEditingController _searchController = TextEditingController();
   final List<String> _categories = [
     'All',
+    'School',
     'College',
     'Hospital',
-    'School',
     'Corporate',
     'Retail',
     'Others',
@@ -40,8 +44,17 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _filteredCustomers = List.from(_allCustomers);
     _searchController.addListener(_applyFilters);
+    _customersSubscription = FirestoreService().getCustomersStream().listen((
+      customers,
+    ) {
+      if (mounted) {
+        setState(() {
+          _allCustomersList = customers;
+        });
+        _applyFilters();
+      }
+    });
     if (widget.action == 'add') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _showAddCustomerSheet();
@@ -61,6 +74,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
 
   @override
   void dispose() {
+    _customersSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -107,7 +121,9 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
   void _showAddCustomerSheet() {
     final formKey = GlobalKey<FormState>();
     String name = '';
-    String phone = '';
+    List<Map<String, String>> contacts = [
+      {'name': '', 'phone': ''},
+    ];
     String email = '';
     String category = 'Corporate';
     String totalBilling = '₹0';
@@ -122,292 +138,449 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
       useRootNavigator: false,
       builder: (context) {
         return DraggableScrollableSheet(
-          initialChildSize: 0.75,
+          initialChildSize: 0.85,
           minChildSize: 0.5,
           maxChildSize: 0.98,
           expand: false,
           builder: (context, scrollController) {
             return StatefulBuilder(
               builder: (context, setModalState) {
-                return Container(
-                  decoration: const BoxDecoration(
-                    color: ColorConstant.surface,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 24.0,
-                  ),
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MediaQuery.of(context).viewInsets.bottom,
+                return GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => FocusScope.of(context).unfocus(),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: ColorConstant.surface,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
                       ),
-                      child: Form(
-                        key: formKey,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Add New Customer',
-                                  style: TextStyle(
-                                    fontSize: SizeConstants.textMedium,
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorConstant.textPrimary,
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () => Navigator.pop(context),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // Customer Name Field
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Customer/Company Name',
-                                hintText: 'e.g., Apex Labs',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
-                                  ),
-                                ),
-                                prefixIcon: const Icon(Icons.business_rounded),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Please enter customer name';
-                                }
-                                return null;
-                              },
-                              onSaved: (value) => name = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            // Dropdown for Category
-                            DropdownButtonFormField<String>(
-                              value: category,
-                              decoration: InputDecoration(
-                                labelText: 'Category',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
-                                  ),
-                                ),
-                                prefixIcon: const Icon(Icons.category_rounded),
-                              ),
-                              items: _categories
-                                  .where((cat) => cat != 'All')
-                                  .map(
-                                    (cat) => DropdownMenuItem(
-                                      value: cat,
-                                      child: Text(cat),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 24.0,
+                    ),
+                    child: SingleChildScrollView(
+                      controller: scrollController,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          bottom: MediaQuery.of(context).viewInsets.bottom,
+                        ),
+                        child: Form(
+                          key: formKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Add New Customer',
+                                    style: TextStyle(
+                                      fontSize: SizeConstants.textMedium,
+                                      fontWeight: FontWeight.bold,
+                                      color: ColorConstant.textPrimary,
                                     ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setModalState(() {
-                                    category = value;
-                                  });
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Phone Number
-                            TextFormField(
-                              keyboardType: TextInputType.phone,
-                              decoration: InputDecoration(
-                                labelText: 'Phone Number',
-                                hintText: '+91 XXXXX XXXXX',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.close_rounded),
+                                    onPressed: () => Navigator.pop(context),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              // Customer Name Field
+                              TextFormField(
+                                decoration: InputDecoration(
+                                  labelText: 'Customer/Company Name',
+                                  hintText: 'e.g., Apex Labs',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.business_rounded,
                                   ),
                                 ),
-                                prefixIcon: const Icon(Icons.phone_rounded),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Please enter customer name';
+                                  }
+                                  return null;
+                                },
+                                onSaved: (value) => name = value!.trim(),
                               ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Please enter phone number';
-                                }
-                                return null;
-                              },
-                              onSaved: (value) => phone = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            // Email Address
-                            TextFormField(
-                              keyboardType: TextInputType.emailAddress,
-                              decoration: InputDecoration(
-                                labelText: 'Email Address',
-                                hintText: 'name@company.com',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
+                              const SizedBox(height: 16),
+                              // Dropdown for Category
+                              DropdownButtonFormField<String>(
+                                value: category,
+                                decoration: InputDecoration(
+                                  labelText: 'Category',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.category_rounded,
                                   ),
                                 ),
-                                prefixIcon: const Icon(Icons.email_rounded),
+                                items: _categories
+                                    .where((cat) => cat != 'All')
+                                    .map(
+                                      (cat) => DropdownMenuItem(
+                                        value: cat,
+                                        child: Text(cat),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setModalState(() {
+                                      category = value;
+                                    });
+                                  }
+                                },
                               ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Please enter email address';
-                                }
-                                if (!RegExp(
-                                  r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                                ).hasMatch(value)) {
-                                  return 'Please enter a valid email address';
-                                }
-                                return null;
-                              },
-                              onSaved: (value) => email = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            // Address Field
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Address',
-                                hintText: 'Street, Suite, Landmark',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
+                              const SizedBox(height: 16),
+                              // Dynamic Contacts Section
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Contact Numbers',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: SizeConstants.textVSmall,
+                                      color: ColorConstant.textPrimary,
+                                    ),
                                   ),
-                                ),
-                                prefixIcon: const Icon(Icons.home_work_rounded),
-                              ),
-                              onSaved: (value) =>
-                                  address = value != null ? value.trim() : '',
-                            ),
-                            const SizedBox(height: 16),
-                            // Location Field
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Location (City, State)',
-                                hintText: 'e.g., Coimbatore, Tamil Nadu',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
-                                  ),
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.location_on_rounded,
-                                ),
-                              ),
-                              onSaved: (value) =>
-                                  location = value != null ? value.trim() : '',
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    keyboardType: TextInputType.number,
-                                    decoration: InputDecoration(
-                                      labelText: 'Total Billing (₹)',
-                                      hintText: 'e.g. 50000',
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          SizeConstants.defaultBorderRadius - 2,
-                                        ),
+                                  const SizedBox(height: 8),
+                                  ...List.generate(contacts.length, (index) {
+                                    return Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12.0,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextFormField(
+                                              initialValue:
+                                                  contacts[index]['name'],
+                                              decoration: InputDecoration(
+                                                labelText: 'Contact Name',
+                                                hintText: 'e.g. Balaji',
+                                                border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        SizeConstants
+                                                                .defaultBorderRadius -
+                                                            2,
+                                                      ),
+                                                ),
+                                              ),
+                                              onChanged: (val) {
+                                                contacts[index]['name'] = val
+                                                    .trim();
+                                              },
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: TextFormField(
+                                              initialValue:
+                                                  contacts[index]['phone'],
+                                              keyboardType: TextInputType.phone,
+                                              decoration: InputDecoration(
+                                                labelText: 'Phone Number',
+                                                hintText: 'e.g. 9876543210',
+                                                border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        SizeConstants
+                                                                .defaultBorderRadius -
+                                                            2,
+                                                      ),
+                                                ),
+                                              ),
+                                              validator: (value) {
+                                                if (index == 0 &&
+                                                    (value == null ||
+                                                        value.trim().isEmpty)) {
+                                                  return 'Enter primary number';
+                                                }
+                                                return null;
+                                              },
+                                              onChanged: (val) {
+                                                contacts[index]['phone'] = val
+                                                    .trim();
+                                              },
+                                            ),
+                                          ),
+                                          if (contacts.length > 1) ...[
+                                            const SizedBox(width: 8),
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.delete_rounded,
+                                                color: Colors.red,
+                                              ),
+                                              onPressed: () {
+                                                setModalState(() {
+                                                  contacts.removeAt(index);
+                                                });
+                                              },
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                  TextButton.icon(
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      color: ColorConstant.primary,
+                                    ),
+                                    label: const Text(
+                                      'Add Contact Number',
+                                      style: TextStyle(
+                                        color: ColorConstant.primary,
                                       ),
                                     ),
-                                    onSaved: (value) {
-                                      if (value != null && value.isNotEmpty) {
-                                        final numStr = value.replaceAll(
-                                          RegExp(r'[^0-9]'),
-                                          '',
+                                    onPressed: () {
+                                      setModalState(() {
+                                        contacts.add({'name': '', 'phone': ''});
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              // Email Address (Optional)
+                              TextFormField(
+                                keyboardType: TextInputType.emailAddress,
+                                decoration: InputDecoration(
+                                  labelText: 'Email Address (Optional)',
+                                  hintText: 'name@company.com',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(Icons.email_rounded),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return null;
+                                  }
+                                  if (!RegExp(
+                                    r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                                  ).hasMatch(value)) {
+                                    return 'Please enter a valid email address';
+                                  }
+                                  return null;
+                                },
+                                onSaved: (value) => email = value!.trim(),
+                              ),
+                              const SizedBox(height: 16),
+                              // Address Field (Required)
+                              TextFormField(
+                                decoration: InputDecoration(
+                                  labelText: 'Address (Required)',
+                                  hintText: 'Street, Suite, Landmark',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.home_work_rounded,
+                                  ),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Please enter address';
+                                  }
+                                  return null;
+                                },
+                                onSaved: (value) =>
+                                    address = value != null ? value.trim() : '',
+                              ),
+                              const SizedBox(height: 16),
+                              // Location Field / Google Maps Integrations
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      decoration: InputDecoration(
+                                        labelText: 'Location / Maps link',
+                                        hintText: 'Paste link or search coords',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            SizeConstants.defaultBorderRadius -
+                                                2,
+                                          ),
+                                        ),
+                                        prefixIcon: const Icon(
+                                          Icons.pin_drop_rounded,
+                                        ),
+                                      ),
+                                      onSaved: (value) => location =
+                                          value != null ? value.trim() : '',
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: ColorConstant.primary.withAlpha(
+                                        20,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: IconButton(
+                                      icon: const Icon(
+                                        Icons.map_rounded,
+                                        color: ColorConstant.primary,
+                                      ),
+                                      onPressed: () async {
+                                        final Uri url = Uri.parse(
+                                          'https://www.google.com/maps',
                                         );
-                                        if (numStr.isNotEmpty) {
-                                          final numVal =
-                                              int.tryParse(numStr) ?? 0;
-                                          totalBilling =
-                                              '₹${numVal.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}';
+                                        if (await canLaunchUrl(url)) {
+                                          await launchUrl(
+                                            url,
+                                            mode:
+                                                LaunchMode.externalApplication,
+                                          );
                                         }
-                                      }
-                                    },
+                                      },
+                                      tooltip: 'Open Google Maps',
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: TextFormField(
-                                    keyboardType: TextInputType.number,
-                                    decoration: InputDecoration(
-                                      labelText: 'Total Orders',
-                                      hintText: 'e.g. 5',
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          SizeConstants.defaultBorderRadius - 2,
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              // Optional billing information
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      keyboardType: TextInputType.number,
+                                      decoration: InputDecoration(
+                                        labelText: 'Total Billing (Optional)',
+                                        hintText: 'e.g. 50000',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            SizeConstants.defaultBorderRadius -
+                                                2,
+                                          ),
                                         ),
                                       ),
+                                      onSaved: (value) {
+                                        if (value != null && value.isNotEmpty) {
+                                          final numStr = value.replaceAll(
+                                            RegExp(r'[^0-9]'),
+                                            '',
+                                          );
+                                          if (numStr.isNotEmpty) {
+                                            final numVal =
+                                                int.tryParse(numStr) ?? 0;
+                                            totalBilling =
+                                                '₹${numVal.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}';
+                                          }
+                                        }
+                                      },
                                     ),
-                                    onSaved: (value) {
-                                      if (value != null && value.isNotEmpty) {
-                                        final count = int.tryParse(value) ?? 0;
-                                        ordersCount = '$count Orders';
-                                      }
-                                    },
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 50,
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  if (formKey.currentState!.validate()) {
-                                    formKey.currentState!.save();
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: TextFormField(
+                                      keyboardType: TextInputType.number,
+                                      decoration: InputDecoration(
+                                        labelText: 'Total Orders (Optional)',
+                                        hintText: 'e.g. 5',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            SizeConstants.defaultBorderRadius -
+                                                2,
+                                          ),
+                                        ),
+                                      ),
+                                      onSaved: (value) {
+                                        if (value != null && value.isNotEmpty) {
+                                          final count =
+                                              int.tryParse(value) ?? 0;
+                                          ordersCount = '$count Orders';
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 50,
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    if (formKey.currentState!.validate()) {
+                                      formKey.currentState!.save();
 
-                                    final initials = name
-                                        .split(' ')
-                                        .take(2)
-                                        .map(
-                                          (e) => e.isNotEmpty
-                                              ? e[0].toUpperCase()
-                                              : '',
-                                        )
-                                        .join();
+                                      final initials = name
+                                          .split(' ')
+                                          .take(2)
+                                          .map(
+                                            (e) => e.isNotEmpty
+                                                ? e[0].toUpperCase()
+                                                : '',
+                                          )
+                                          .join();
 
-                                    setState(() {
-                                      _allCustomers.insert(0, {
+                                      // Format contacts list into phone string: "Name1: Phone1; Name2: Phone2"
+                                      final contactStrings = contacts
+                                          .where((c) => c['phone']!.isNotEmpty)
+                                          .map(
+                                            (c) => c['name']!.isEmpty
+                                                ? c['phone']!
+                                                : '${c['name']}: ${c['phone']}',
+                                          )
+                                          .join('; ');
+
+                                      FirestoreService().addCustomer({
                                         'name': name,
                                         'initials': initials.isEmpty
                                             ? 'C'
                                             : initials,
                                         'category': category,
-                                        'phone': phone,
-                                        'email': email,
+                                        'phone': contactStrings,
+                                        'email': email.isEmpty
+                                            ? 'Not Specified'
+                                            : email,
                                         'ordersCount': ordersCount,
                                         'activeOrders': '0',
                                         'totalBilling': totalBilling,
-                                        'address': address.isEmpty
-                                            ? 'Not Specified'
-                                            : address,
+                                        'address': address,
                                         'location': location.isEmpty
                                             ? 'Not Specified'
                                             : location,
                                       });
-                                      _applyFilters();
-                                    });
-                                    Navigator.pop(context);
-                                    SuccessDialog.show(
-                                      context,
-                                      'Customer saved successfully!',
-                                    );
-                                  }
-                                },
-                                child: const Text('Save Customer'),
+
+                                      setState(() {
+                                        _applyFilters();
+                                      });
+                                      Navigator.pop(context);
+                                      SuccessDialog.show(
+                                        context,
+                                        'Customer saved successfully!',
+                                      );
+                                    }
+                                  },
+                                  child: const Text('Save Customer'),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1020,6 +1193,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                           ),
                           const SizedBox(height: 12),
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Icon(
                                 Icons.phone_rounded,
@@ -1027,11 +1201,17 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                                 size: 18,
                               ),
                               const SizedBox(width: 12),
-                              Text(
-                                customer['phone']!,
-                                style: const TextStyle(
-                                  fontSize: SizeConstants.textVSmall,
-                                  color: ColorConstant.textPrimary,
+                              Expanded(
+                                child: Text(
+                                  customer['phone']!.contains(';')
+                                      ? customer['phone']!
+                                            .split('; ')
+                                            .join('\n')
+                                      : customer['phone']!,
+                                  style: const TextStyle(
+                                    fontSize: SizeConstants.textVSmall,
+                                    color: ColorConstant.textPrimary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1078,6 +1258,7 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                           ),
                           const SizedBox(height: 12),
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Icon(
                                 Icons.location_on_rounded,
@@ -1085,12 +1266,53 @@ class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
                                 size: 18,
                               ),
                               const SizedBox(width: 12),
-                              Text(
-                                customer['location'] ??
-                                    'Coimbatore, Tamil Nadu',
-                                style: const TextStyle(
-                                  fontSize: SizeConstants.textVSmall,
-                                  color: ColorConstant.textPrimary,
+                              Expanded(
+                                child: InkWell(
+                                  onTap:
+                                      (customer['location'] != null &&
+                                          (customer['location']!.startsWith(
+                                                'http',
+                                              ) ||
+                                              customer['location']!.contains(
+                                                'maps',
+                                              )))
+                                      ? () async {
+                                          final uri = Uri.parse(
+                                            customer['location']!,
+                                          );
+                                          if (await canLaunchUrl(uri)) {
+                                            await launchUrl(
+                                              uri,
+                                              mode: LaunchMode
+                                                  .externalApplication,
+                                            );
+                                          }
+                                        }
+                                      : null,
+                                  child: Text(
+                                    customer['location'] ?? 'Not Specified',
+                                    style: TextStyle(
+                                      fontSize: SizeConstants.textVSmall,
+                                      color:
+                                          (customer['location'] != null &&
+                                              (customer['location']!.startsWith(
+                                                    'http',
+                                                  ) ||
+                                                  customer['location']!
+                                                      .contains('maps')))
+                                          ? Colors.blue
+                                          : ColorConstant.textPrimary,
+                                      decoration:
+                                          (customer['location'] != null &&
+                                              (customer['location']!.startsWith(
+                                                    'http',
+                                                  ) ||
+                                                  customer['location']!
+                                                      .contains('maps')))
+                                          ? TextDecoration.underline
+                                          : TextDecoration.none,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],

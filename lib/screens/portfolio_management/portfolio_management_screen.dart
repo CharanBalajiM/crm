@@ -8,7 +8,9 @@ import 'package:sba_crm/widgets/custom_screen_layout.dart';
 import 'package:sba_crm/widgets/fade_in_slide.dart';
 import 'package:sba_crm/widgets/scale_on_press.dart';
 import 'package:sba_crm/widgets/float_animation.dart';
-import 'package:sba_crm/services/mock_db.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:sba_crm/services/firestore_service.dart';
 
 class PortfolioManagementScreen extends StatefulWidget {
   final String? action;
@@ -20,7 +22,9 @@ class PortfolioManagementScreen extends StatefulWidget {
 }
 
 class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
-  List<Map<String, String>> get _allProjects => getPortfolioProjects();
+  List<Map<String, String>> _allProjectsList = [];
+  List<Map<String, String>> get _allProjects => _allProjectsList;
+  StreamSubscription? _ordersSubscription;
 
   List<Map<String, String>> _filteredProjects = [];
   String _selectedTag = 'All';
@@ -39,13 +43,54 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(_applyFilters);
-    _applyFilters();
+    _ordersSubscription = FirestoreService().getOrdersStream().listen((orders) {
+      if (mounted) {
+        setState(() {
+          _allProjectsList = _generateProjectsFromOrders(orders);
+        });
+        _applyFilters();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _ordersSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  List<Map<String, String>> _generateProjectsFromOrders(List<Map<String, String>> orders) {
+    final List<Map<String, String>> projects = [];
+
+    for (final order in orders) {
+      final imagesStr = order['images'] ?? '';
+      if (imagesStr.isNotEmpty) {
+        final product = order['product']!.toLowerCase();
+        String tag = 'Signboard';
+        if (product.contains('flyer')) {
+          tag = 'Flyer';
+        } else if (product.contains('t-shirt') || product.contains('clothing') || product.contains('brand')) {
+          tag = 'Clothing';
+        } else if (product.contains('brochure')) {
+          tag = 'Brochure';
+        } else if (product.contains('board') || product.contains('sunpack')) {
+          tag = 'Sunpack Sign';
+        }
+
+        projects.add({
+          'id': 'PRJ-${order['id']}',
+          'customer': order['clientName']!,
+          'product': order['product']!,
+          'date': order['date']!,
+          'tag': tag,
+          'description': order['comments'] ?? 'Design showcase for ${order['clientName']} ${order['product']}.',
+          'images': imagesStr,
+        });
+      }
+    }
+
+    return projects;
   }
 
   void _applyFilters() {
@@ -87,7 +132,25 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
   }
 
   Widget _buildImageWidget(String path) {
-    if (path.startsWith('http')) {
+    if (path.startsWith('data:image/') && path.contains('base64,')) {
+      try {
+        final base64Str = path.split('base64,')[1];
+        final decodedBytes = base64Decode(base64Str);
+        return Image.memory(
+          decodedBytes,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return const Center(
+              child: Icon(Icons.broken_image_rounded, color: Colors.grey),
+            );
+          },
+        );
+      } catch (e) {
+        return const Center(
+          child: Icon(Icons.broken_image_rounded, color: Colors.grey),
+        );
+      }
+    } else if (path.startsWith('http')) {
       return Image.network(
         path,
         fit: BoxFit.cover,

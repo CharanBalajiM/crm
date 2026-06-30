@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1038463565378",
+    "project_id": "sbadvertising-4d2b9",
+    "storage_bucket": "sbadvertising-4d2b9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1038463565378:android:db69e2ece8068ffb85b7db",
+        "android_client_info": {
+          "package_name": "com.example.sba_crm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCLWtzIF_6CN6yJRcjUxkRdKmfQACIN5ks"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

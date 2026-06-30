@@ -11,7 +11,8 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sba_crm/constants/router_constant.dart';
-import 'package:sba_crm/services/mock_db.dart';
+import 'dart:async';
+import 'package:sba_crm/services/firestore_service.dart';
 
 class OrderManagementScreen extends StatefulWidget {
   final String? action;
@@ -22,7 +23,12 @@ class OrderManagementScreen extends StatefulWidget {
 }
 
 class _OrderManagementScreenState extends State<OrderManagementScreen> {
-  List<Map<String, String>> get _allOrders => mockOrders;
+  List<Map<String, String>> _allOrdersList = [];
+  List<Map<String, String>> get _allOrders => _allOrdersList;
+  StreamSubscription? _ordersSubscription;
+
+  List<Map<String, String>> _allCustomersList = [];
+  StreamSubscription? _customersSubscription;
 
   List<Map<String, String>> _filteredOrders = [];
   String _selectedStatus = 'All';
@@ -49,6 +55,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     '2x3(24x32)',
     '2x3(24x36)',
     '2x4',
+    'autotop',
   ];
 
   final GlobalKey<PopupMenuButtonState<String>> _sizeMenuKey = GlobalKey();
@@ -56,8 +63,24 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _filteredOrders = List.from(_allOrders);
     _searchController.addListener(_applyFilters);
+    _ordersSubscription = FirestoreService().getOrdersStream().listen((orders) {
+      if (mounted) {
+        setState(() {
+          _allOrdersList = orders;
+        });
+        _applyFilters();
+      }
+    });
+    _customersSubscription = FirestoreService().getCustomersStream().listen((
+      customers,
+    ) {
+      if (mounted) {
+        setState(() {
+          _allCustomersList = customers;
+        });
+      }
+    });
     if (widget.action == 'add') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _showAddOrderSheet();
@@ -77,6 +100,8 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
 
   @override
   void dispose() {
+    _ordersSubscription?.cancel();
+    _customersSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -91,7 +116,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
             order['id']!.toLowerCase().contains(query);
         final matchesStatus =
             _selectedStatus == 'All' || order['status'] == _selectedStatus;
-        
+
         final orderSize = _getOrderSize(order);
         final matchesSize =
             _selectedSize == 'All' || orderSize == _selectedSize;
@@ -103,7 +128,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
   String _getOrderSize(Map<String, String> order) {
     final size = order['size'] ?? '';
     if (size.isNotEmpty) return size;
-    
+
     // Static fallback for hot-reload scenarios where database list memory is cached
     final id = order['id'] ?? '';
     if (id == 'ORD-1092') return '2x3(24x36)';
@@ -147,13 +172,13 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
 
   void _showAddOrderSheet() {
     final formKey = GlobalKey<FormState>();
-    String clientName = '';
-    String product = '';
-    String qty = '';
+    String? clientName;
+    String selectedType = '1x1';
+    String quotedQty = '';
+    String actualQty = '';
     String amount = '';
     String location = '';
     String status = 'Initiated';
-    String selectedSizeValue = '1x1';
 
     showModalBottomSheet(
       context: context,
@@ -169,255 +194,308 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
           builder: (context, scrollController) {
             return StatefulBuilder(
               builder: (context, setModalState) {
-                return Container(
-                  decoration: const BoxDecoration(
-                    color: ColorConstant.surface,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 24.0,
-                  ),
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MediaQuery.of(context).viewInsets.bottom,
+                if (_allCustomersList.isNotEmpty && clientName == null) {
+                  clientName = _allCustomersList.first['name'];
+                }
+                return GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => FocusScope.of(context).unfocus(),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: ColorConstant.surface,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
                       ),
-                      child: Form(
-                        key: formKey,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Add New Order',
-                                  style: TextStyle(
-                                    fontSize: SizeConstants.textMedium,
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorConstant.textPrimary,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 24.0,
+                    ),
+                    child: SingleChildScrollView(
+                      controller: scrollController,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          bottom: MediaQuery.of(context).viewInsets.bottom,
+                        ),
+                        child: Form(
+                          key: formKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Add New Order',
+                                    style: TextStyle(
+                                      fontSize: SizeConstants.textMedium,
+                                      fontWeight: FontWeight.bold,
+                                      color: ColorConstant.textPrimary,
+                                    ),
                                   ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () => Navigator.pop(context),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // Client Name
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Client Name',
-                                hintText: 'e.g. Kova Brands',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
+                                  IconButton(
+                                    icon: const Icon(Icons.close_rounded),
+                                    onPressed: () => Navigator.pop(context),
                                   ),
-                                ),
-                                prefixIcon: const Icon(Icons.business_rounded),
+                                ],
                               ),
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter client name'
-                                  : null,
-                              onSaved: (value) => clientName = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            // Product Name
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Product/Service',
-                                hintText: 'e.g. LED Signboard',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
+                              const SizedBox(height: 16),
+                              // Client Name Dropdown
+                              DropdownButtonFormField<String>(
+                                value: clientName,
+                                decoration: InputDecoration(
+                                  labelText: 'Customer Name',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.business_rounded,
                                   ),
                                 ),
-                                prefixIcon: const Icon(
-                                  Icons.shopping_bag_rounded,
-                                ),
-                              ),
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter product name'
-                                  : null,
-                              onSaved: (value) => product = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    keyboardType: TextInputType.number,
-                                    decoration: InputDecoration(
-                                      labelText: 'Quantity',
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          SizeConstants.defaultBorderRadius - 2,
+                                items: _allCustomersList.isEmpty
+                                    ? [
+                                        const DropdownMenuItem<String>(
+                                          value: null,
+                                          enabled: false,
+                                          child: Text('No customers found'),
                                         ),
-                                      ),
-                                    ),
-                                    validator: (value) =>
-                                        value == null || value.trim().isEmpty
-                                        ? 'Enter quantity'
-                                        : null,
-                                    onSaved: (value) => qty = value!.trim(),
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: TextFormField(
-                                    keyboardType: TextInputType.number,
-                                    decoration: InputDecoration(
-                                      labelText: 'Amount (₹)',
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          SizeConstants.defaultBorderRadius - 2,
-                                        ),
-                                      ),
-                                    ),
-                                    validator: (value) =>
-                                        value == null || value.trim().isEmpty
-                                        ? 'Enter amount'
-                                        : null,
-                                    onSaved: (value) {
-                                      final rawVal = value!.replaceAll(
-                                        RegExp(r'[^0-9]'),
-                                        '',
-                                      );
-                                      amount =
-                                          '₹${rawVal.replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}';
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // Location / Delivery Address
-                            TextFormField(
-                              decoration: InputDecoration(
-                                labelText: 'Delivery Location',
-                                hintText: 'e.g. Gandhipuram, Coimbatore',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
-                                  ),
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.location_on_rounded,
-                                ),
-                              ),
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter location'
-                                  : null,
-                              onSaved: (value) => location = value!.trim(),
-                            ),
-                            const SizedBox(height: 16),
-                            // Dropdown Size
-                            DropdownButtonFormField<String>(
-                              value: selectedSizeValue,
-                              decoration: InputDecoration(
-                                labelText: 'Order Size',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
-                                  ),
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.aspect_ratio_rounded,
-                                ),
-                              ),
-                              items: _sizes
-                                  .where((s) => s != 'All')
-                                  .map(
-                                    (s) => DropdownMenuItem(
-                                      value: s,
-                                      child: Text(s),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setModalState(() {
-                                    selectedSizeValue = val;
-                                  });
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            // Dropdown Status
-                            DropdownButtonFormField<String>(
-                              value: status,
-                              decoration: InputDecoration(
-                                labelText: 'Order Status',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    SizeConstants.defaultBorderRadius - 2,
-                                  ),
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.info_outline_rounded,
-                                ),
-                              ),
-                              items: _statuses
-                                  .where((s) => s != 'All')
-                                  .map(
-                                    (s) => DropdownMenuItem(
-                                      value: s,
-                                      child: Text(s),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setModalState(() {
-                                    status = val;
-                                  });
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 24),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 50,
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  if (formKey.currentState!.validate()) {
-                                    formKey.currentState!.save();
-                                    final newId =
-                                        'ORD-${1090 + _allOrders.length + 1}';
-                                    setState(() {
-                                      _allOrders.insert(0, {
-                                        'id': newId,
-                                        'clientName': clientName,
-                                        'product': product,
-                                        'qty': qty,
-                                        'amount': amount,
-                                        'date': 'Today',
-                                        'status': status,
-                                        'location': location,
-                                        'size': selectedSizeValue,
-                                      });
-                                      _applyFilters();
+                                      ]
+                                    : _allCustomersList.map((customer) {
+                                        return DropdownMenuItem<String>(
+                                          value: customer['name'],
+                                          child: Text(customer['name'] ?? ''),
+                                        );
+                                      }).toList(),
+                                validator: (value) =>
+                                    value == null ? 'Select a customer' : null,
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setModalState(() {
+                                      clientName = val;
                                     });
-                                    Navigator.pop(context);
-                                    SuccessDialog.show(
-                                      context,
-                                      'Order saved successfully!',
-                                    );
                                   }
                                 },
-                                child: const Text('Save Order'),
+                                onSaved: (value) => clientName = value,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 16),
+                              // Order Type / Size Dropdown
+                              DropdownButtonFormField<String>(
+                                value: selectedType,
+                                decoration: InputDecoration(
+                                  labelText: 'Order Type / Size',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.aspect_ratio_rounded,
+                                  ),
+                                ),
+                                items: _sizes
+                                    .where((s) => s != 'All')
+                                    .map(
+                                      (s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setModalState(() {
+                                      selectedType = val;
+                                    });
+                                  }
+                                },
+                                onSaved: (value) =>
+                                    selectedType = value ?? '1x1',
+                              ),
+                              const SizedBox(height: 16),
+                              // Quoted Qty & Actual Qty Row
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      keyboardType: TextInputType.number,
+                                      decoration: InputDecoration(
+                                        labelText: 'Quoted Qty',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            SizeConstants.defaultBorderRadius -
+                                                2,
+                                          ),
+                                        ),
+                                      ),
+                                      validator: (value) =>
+                                          value == null || value.trim().isEmpty
+                                          ? 'Enter quoted qty'
+                                          : null,
+                                      onSaved: (value) =>
+                                          quotedQty = value!.trim(),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: TextFormField(
+                                      keyboardType: TextInputType.number,
+                                      decoration: InputDecoration(
+                                        labelText: 'Actual Qty',
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            SizeConstants.defaultBorderRadius -
+                                                2,
+                                          ),
+                                        ),
+                                      ),
+                                      validator: (value) =>
+                                          value == null || value.trim().isEmpty
+                                          ? 'Enter actual qty'
+                                          : null,
+                                      onSaved: (value) =>
+                                          actualQty = value!.trim(),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              // Amount (₹)
+                              TextFormField(
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  labelText: 'Amount (₹)',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.currency_rupee_rounded,
+                                  ),
+                                ),
+                                validator: (value) =>
+                                    value == null || value.trim().isEmpty
+                                    ? 'Enter amount'
+                                    : null,
+                                onSaved: (value) {
+                                  final rawVal = value!.replaceAll(
+                                    RegExp(r'[^0-9]'),
+                                    '',
+                                  );
+                                  amount =
+                                      '₹${rawVal.replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}';
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              // Location / Delivery Address
+                              TextFormField(
+                                decoration: InputDecoration(
+                                  labelText: 'Delivery Location',
+                                  hintText: 'e.g. Gandhipuram, Coimbatore',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.location_on_rounded,
+                                  ),
+                                ),
+                                validator: (value) =>
+                                    value == null || value.trim().isEmpty
+                                    ? 'Enter location'
+                                    : null,
+                                onSaved: (value) => location = value!.trim(),
+                              ),
+                              const SizedBox(height: 16),
+                              // Dropdown Status
+                              DropdownButtonFormField<String>(
+                                value: status,
+                                decoration: InputDecoration(
+                                  labelText: 'Order Status',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      SizeConstants.defaultBorderRadius - 2,
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(
+                                    Icons.info_outline_rounded,
+                                  ),
+                                ),
+                                items: _statuses
+                                    .where((s) => s != 'All')
+                                    .map(
+                                      (s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setModalState(() {
+                                      status = val;
+                                    });
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 24),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 50,
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    if (formKey.currentState!.validate()) {
+                                      formKey.currentState!.save();
+                                      final now = DateTime.now();
+                                      final months = [
+                                        'Jan',
+                                        'Feb',
+                                        'Mar',
+                                        'Apr',
+                                        'May',
+                                        'Jun',
+                                        'Jul',
+                                        'Aug',
+                                        'Sep',
+                                        'Oct',
+                                        'Nov',
+                                        'Dec',
+                                      ];
+                                      final dateStr =
+                                          '${now.day} ${months[now.month - 1]} ${now.year}';
+                                      final newId =
+                                          'ORD-${now.millisecondsSinceEpoch.toString().substring(7)}';
+
+                                      FirestoreService().addOrder({
+                                        'id': newId,
+                                        'clientName': clientName ?? '',
+                                        'product': selectedType,
+                                        'qty': '$actualQty/$quotedQty',
+                                        'amount': amount,
+                                        'date': dateStr,
+                                        'status': status,
+                                        'location': location,
+                                        'size': selectedType,
+                                        'images': '',
+                                        'comments': '',
+                                      });
+                                      Navigator.pop(context);
+                                      SuccessDialog.show(
+                                        context,
+                                        'Order saved successfully!',
+                                      );
+                                    }
+                                  },
+                                  child: const Text('Save Order'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -535,9 +613,11 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        order['qty']!,
+                                        order['qty']!.contains('/')
+                                            ? 'Actual: ${order['qty']!.split('/')[0]}\nQuoted: ${order['qty']!.split('/')[1]}'
+                                            : order['qty']!,
                                         style: const TextStyle(
-                                          fontSize: SizeConstants.textVSmall,
+                                          fontSize: SizeConstants.textTiny,
                                           fontWeight: FontWeight.bold,
                                           color: ColorConstant.textPrimary,
                                         ),
