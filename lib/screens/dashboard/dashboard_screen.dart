@@ -3,6 +3,8 @@ import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:sba_crm/widgets/fade_in_slide.dart';
+import 'dart:async';
+import 'package:sba_crm/services/firestore_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -11,7 +13,160 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with SingleTickerProviderStateMixin {
+  StreamSubscription? _customersSub;
+  StreamSubscription? _ordersSub;
+
+  int _customersCount = 0;
+  int _designingCount = 0;
+  int _printingCount = 0;
+  int _deliveredCount = 0;
+  int _yetToBillCount = 0;
+  int _yetToPayCount = 0;
+  int _activeOrdersCount = 0;
+  List<double> _sparklineData = const [0.8, 0.7, 0.45, 0.6, 0.15];
+  double _percentageChange = 0.0;
+
+  late AnimationController _chartAnimationController;
+  late Animation<double> _chartAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _chartAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    _chartAnimation = CurvedAnimation(
+      parent: _chartAnimationController,
+      curve: Curves.easeOutBack,
+    );
+    _customersSub = FirestoreService().getCustomersStream().listen((customers) {
+      if (mounted) {
+        setState(() {
+          _customersCount = customers.length;
+        });
+      }
+    });
+    _ordersSub = FirestoreService().getOrdersStream().listen((orders) {
+      if (mounted) {
+        int designing = 0;
+        int printing = 0;
+        int delivered = 0;
+        int yetToBill = 0;
+        int yetToPay = 0;
+
+        int activeOrders = 0;
+        for (var o in orders) {
+          final status = o['status'];
+          if (status == 'Designing') designing++;
+          if (status == 'Printing') printing++;
+          if (status == 'Delivered') {
+            delivered++;
+            yetToBill++;
+          }
+          if (status == 'Billed') yetToPay++;
+          if (status != 'Cancelled' && status != 'Paid') {
+            activeOrders++;
+          }
+        }
+
+        final months = [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec',
+        ];
+        final dates = List.generate(5, (index) {
+          final day = DateTime.now().subtract(Duration(days: 4 - index));
+          return '${day.day} ${months[day.month - 1]} ${day.year}';
+        });
+
+        final counts = List.generate(5, (index) => 0);
+        for (var o in orders) {
+          final dateStr = o['date'] ?? '';
+          for (int i = 0; i < 5; i++) {
+            if (dateStr.contains(dates[i])) {
+              counts[i]++;
+            }
+          }
+        }
+
+        double maxCount = counts.reduce((a, b) => a > b ? a : b).toDouble();
+        if (maxCount == 0) maxCount = 1.0;
+
+        final sparkData = counts.map((c) {
+          final fraction = c / maxCount;
+          return 0.85 -
+              (fraction * 0.7); // scale between 0.15 and 0.85 height fraction
+        }).toList();
+
+        final now = DateTime.now();
+        final thisMonthStr = months[now.month - 1];
+        final thisYearStr = now.year.toString();
+
+        final lastMonthDate = DateTime(now.year, now.month - 1);
+        final lastMonthStr = months[lastMonthDate.month - 1];
+        final lastMonthYearStr = lastMonthDate.year.toString();
+
+        int thisMonthCount = 0;
+        int lastMonthCount = 0;
+        for (var o in orders) {
+          final dateStr = o['date'] ?? '';
+          debugPrint(
+            'MoM DBG: order_id=${o['id']} dateStr=$dateStr thisMonthStr=$thisMonthStr lastMonthStr=$lastMonthStr',
+          );
+          if (dateStr.contains(thisMonthStr) && dateStr.contains(thisYearStr)) {
+            thisMonthCount++;
+          } else if (dateStr.contains(lastMonthStr) &&
+              dateStr.contains(lastMonthYearStr)) {
+            lastMonthCount++;
+          }
+        }
+        debugPrint(
+          'MoM DBG RESULT: thisMonthCount=$thisMonthCount lastMonthCount=$lastMonthCount',
+        );
+
+        double pctChange = 0.0;
+        if (lastMonthCount > 0) {
+          pctChange =
+              ((thisMonthCount - lastMonthCount) / lastMonthCount) * 100;
+        } else if (thisMonthCount > 0) {
+          pctChange = 100.0;
+        }
+
+        setState(() {
+          _designingCount = designing;
+          _printingCount = printing;
+          _deliveredCount = delivered;
+          _yetToBillCount = yetToBill;
+          _yetToPayCount = yetToPay;
+          _activeOrdersCount = activeOrders;
+          _sparklineData = sparkData;
+          _percentageChange = pctChange;
+        });
+        _chartAnimationController.forward(from: 0.0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _customersSub?.cancel();
+    _ordersSub?.cancel();
+    _chartAnimationController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -215,9 +370,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      '12',
-                      style: TextStyle(
+                    Text(
+                      _activeOrdersCount.toString(),
+                      style: const TextStyle(
                         fontSize: SizeConstants.textXXLarge,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
@@ -235,17 +390,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     color: Colors.white.withAlpha(38),
                     borderRadius: BorderRadius.circular(30),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.trending_up_rounded,
                         size: 14,
                         color: Colors.white,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
-                        'Yet to Pay: 3',
-                        style: TextStyle(
+                        'Yet to Pay: ${_yetToPayCount.toString()}',
+                        style: const TextStyle(
                           fontSize: SizeConstants.textSemiTiny,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
@@ -263,20 +418,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Expanded(
                   child: SizedBox(
                     height: 40,
-                    child: CustomPaint(
-                      painter: _SparklinePainter(
-                        color: Colors.greenAccent.shade100,
-                      ),
+                    child: AnimatedBuilder(
+                      animation: _chartAnimation,
+                      builder: (context, child) {
+                        return CustomPaint(
+                          painter: _SparklinePainter(
+                            color: _percentageChange >= 0
+                                ? Colors.greenAccent.shade100
+                                : Colors.redAccent.shade100,
+                            data: _sparklineData,
+                            animationValue: _chartAnimation.value,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
                 const SizedBox(width: 16),
+                Icon(
+                  _percentageChange >= 0
+                      ? Icons.trending_up_rounded
+                      : Icons.trending_down_rounded,
+                  color: _percentageChange >= 0
+                      ? Colors.greenAccent.shade100
+                      : Colors.redAccent.shade100,
+                  size: 16,
+                ),
+                const SizedBox(width: 4),
                 Text(
-                  '+18.2%',
+                  _percentageChange >= 0
+                      ? '+${_percentageChange.toStringAsFixed(1)}%'
+                      : '${_percentageChange.toStringAsFixed(1)}%',
                   style: TextStyle(
                     fontSize: SizeConstants.textVVSmall,
                     fontWeight: FontWeight.bold,
-                    color: Colors.greenAccent.shade100,
+                    color: _percentageChange >= 0
+                        ? Colors.greenAccent.shade100
+                        : Colors.redAccent.shade100,
                   ),
                 ),
               ],
@@ -298,39 +476,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         _buildSecondaryStatCard(
           label: 'Customers',
-          value: '48',
+          value: _customersCount.toString(),
           icon: Icons.people_alt_rounded,
           color: Colors.blue,
         ),
         _buildSecondaryStatCard(
           label: 'Designing',
-          value: '24',
+          value: _designingCount.toString(),
           icon: Icons.brush_rounded,
           color: Colors.amber,
         ),
         _buildSecondaryStatCard(
           label: 'Printing',
-          value: '5',
+          value: _printingCount.toString(),
           icon: Icons.print_rounded,
           color: Colors.indigo,
         ),
         _buildSecondaryStatCard(
+          label: 'Delivered',
+          value: _deliveredCount.toString(),
+          icon: Icons.check_circle_rounded,
+          color: Colors.green,
+        ),
+        _buildSecondaryStatCard(
           label: 'Yet to Bill',
-          value: '3',
+          value: _yetToBillCount.toString(),
           icon: Icons.receipt_long_rounded,
           color: Colors.purple,
         ),
         _buildSecondaryStatCard(
           label: 'Yet to Pay',
-          value: '10',
+          value: _yetToPayCount.toString(),
           icon: Icons.hourglass_empty_rounded,
           color: Colors.redAccent,
-        ),
-        _buildSecondaryStatCard(
-          label: 'Delivered',
-          value: '180',
-          icon: Icons.check_circle_rounded,
-          color: Colors.green,
         ),
       ],
     );
@@ -1193,8 +1371,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 // Custom Painter for Premium Sparkline graph in the Active Orders card
 class _SparklinePainter extends CustomPainter {
   final Color color;
+  final List<double> data;
+  final double animationValue;
 
-  _SparklinePainter({required this.color});
+  _SparklinePainter({
+    required this.color,
+    required this.data,
+    required this.animationValue,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1214,13 +1398,16 @@ class _SparklinePainter extends CustomPainter {
     final path = Path();
     final fillPath = Path();
 
-    final points = [
-      Offset(0, size.height * 0.8),
-      Offset(size.width * 0.25, size.height * 0.7),
-      Offset(size.width * 0.5, size.height * 0.45),
-      Offset(size.width * 0.75, size.height * 0.6),
-      Offset(size.width, size.height * 0.15),
-    ];
+    final activeData = data.length >= 2
+        ? data
+        : const [0.8, 0.7, 0.45, 0.6, 0.15];
+    final double stepX = size.width / (activeData.length - 1);
+    final points = List.generate(activeData.length, (i) {
+      final targetY = activeData[i];
+      const baselineY = 0.85;
+      final currentY = baselineY + (targetY - baselineY) * animationValue;
+      return Offset(i * stepX, size.height * currentY);
+    });
 
     path.moveTo(points[0].dx, points[0].dy);
     fillPath.moveTo(points[0].dx, points[0].dy);
@@ -1269,7 +1456,11 @@ class _SparklinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SparklinePainter oldDelegate) {
+    return oldDelegate.data != data ||
+        oldDelegate.color != color ||
+        oldDelegate.animationValue != animationValue;
+  }
 }
 
 class _DashedLinePainter extends CustomPainter {

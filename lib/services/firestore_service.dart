@@ -27,7 +27,11 @@ class FirestoreService {
     return _firestore!.collection('customers').snapshots().map((snapshot) {
       return snapshot.docs.map((doc) {
         final data = doc.data();
-        return data.map((key, val) => MapEntry(key, val.toString()));
+        final map = data.map((key, val) => MapEntry(key, val.toString()));
+        if (!map.containsKey('firestore_id')) {
+          map['firestore_id'] = doc.id;
+        }
+        return map;
       }).toList();
     });
   }
@@ -35,6 +39,34 @@ class FirestoreService {
   // Add customer
   Future<void> addCustomer(Map<String, String> customer) async {
     await _firestore!.collection('customers').add(customer);
+  }
+
+  // Update customer
+  Future<void> updateCustomer(
+    String? firestoreId,
+    String customerName,
+    Map<String, String> updatedFields,
+  ) async {
+    if (!_isInitialized || _firestore == null) {
+      return;
+    }
+
+    if (firestoreId != null && firestoreId.isNotEmpty) {
+      await _firestore!
+          .collection('customers')
+          .doc(firestoreId)
+          .update(updatedFields);
+    } else {
+      // Lookup by name
+      final query = await _firestore!
+          .collection('customers')
+          .where('name', isEqualTo: customerName)
+          .limit(1)
+          .get();
+      if (query.docs.isNotEmpty) {
+        await query.docs.first.reference.update(updatedFields);
+      }
+    }
   }
 
   // --- Orders CRUD ---

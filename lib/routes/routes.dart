@@ -47,6 +47,7 @@ GoRouter createRouter({required String initialLocation}) {
               key: state.pageKey,
               child: CustomerManagementScreen(
                 action: state.uri.queryParameters['action'],
+                customerName: state.uri.queryParameters['customerName'],
               ),
             ),
           ),
