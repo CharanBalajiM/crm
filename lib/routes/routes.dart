@@ -57,6 +57,7 @@ GoRouter createRouter({required String initialLocation}) {
               key: state.pageKey,
               child: OrderManagementScreen(
                 action: state.uri.queryParameters['action'],
+                orderId: state.uri.queryParameters['orderId'],
               ),
             ),
           ),

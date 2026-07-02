@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
@@ -18,13 +20,15 @@ import 'package:path/path.dart' as path_helper;
 
 class OrderManagementScreen extends StatefulWidget {
   final String? action;
-  const OrderManagementScreen({super.key, this.action});
+  final String? orderId;
+  const OrderManagementScreen({super.key, this.action, this.orderId});
 
   @override
   State<OrderManagementScreen> createState() => _OrderManagementScreenState();
 }
 
 class _OrderManagementScreenState extends State<OrderManagementScreen> {
+  String? _lastOpenedOrderId;
   List<Map<String, String>> _allOrdersList = [];
   List<Map<String, String>> get _allOrders => _allOrdersList;
   StreamSubscription? _ordersSubscription;
@@ -34,6 +38,8 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
 
   List<Map<String, String>> _filteredOrders = [];
   String _selectedStatus = 'All';
+  bool _sortNewestFirst = true;
+  bool _sanitized = false;
   final TextEditingController _searchController = TextEditingController();
   final List<String> _statuses = [
     'All',
@@ -69,7 +75,6 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     'School',
     'College',
     'Corporate',
-    'Government',
     'Other',
   ];
   final GlobalKey<PopupMenuButtonState<String>> _categoryMenuKey = GlobalKey();
@@ -84,6 +89,24 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
           _allOrdersList = orders;
         });
         _applyFilters();
+        _sanitizeOrderIds(orders);
+
+        if (widget.orderId != null &&
+            widget.orderId!.isNotEmpty &&
+            widget.orderId != _lastOpenedOrderId) {
+          final matched = orders.firstWhere(
+            (o) =>
+                o['id'] == widget.orderId ||
+                o['firestore_id'] == widget.orderId,
+            orElse: () => {},
+          );
+          if (matched.isNotEmpty) {
+            _lastOpenedOrderId = widget.orderId;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _showOrderDetailSheet(matched);
+            });
+          }
+        }
       }
     });
     _customersSubscription = FirestoreService().getCustomersStream().listen((
@@ -110,6 +133,21 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
         _showAddOrderSheet();
       });
     }
+    if (widget.orderId != null &&
+        widget.orderId!.isNotEmpty &&
+        widget.orderId != _lastOpenedOrderId &&
+        _allOrdersList.isNotEmpty) {
+      final matched = _allOrdersList.firstWhere(
+        (o) => o['id'] == widget.orderId || o['firestore_id'] == widget.orderId,
+        orElse: () => {},
+      );
+      if (matched.isNotEmpty) {
+        _lastOpenedOrderId = widget.orderId;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _showOrderDetailSheet(matched);
+        });
+      }
+    }
   }
 
   @override
@@ -118,6 +156,78 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
     _customersSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  DateTime _parseDateString(String dateStr) {
+    try {
+      final parts = dateStr.trim().split(' ');
+      if (parts.length < 3) return DateTime.fromMillisecondsSinceEpoch(0);
+      final day = int.tryParse(parts[0]) ?? 1;
+      final monthStr = parts[1];
+      final year = int.tryParse(parts[2]) ?? 2026;
+
+      final months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      final month = months.indexOf(monthStr) + 1;
+      return DateTime(year, month > 0 ? month : 1, day);
+    } catch (e) {
+      return DateTime.fromMillisecondsSinceEpoch(0);
+    }
+  }
+
+  void _sanitizeOrderIds(List<Map<String, String>> orders) async {
+    if (_sanitized || orders.isEmpty) return;
+
+    bool hasRandomIds = false;
+    for (final o in orders) {
+      final idStr = o['id'] ?? '';
+      final numVal = int.tryParse(idStr.replaceAll(RegExp(r'\D'), '')) ?? 0;
+      if (numVal > 10000) {
+        hasRandomIds = true;
+        break;
+      }
+    }
+
+    if (!hasRandomIds) {
+      _sanitized = true;
+      return;
+    }
+
+    _sanitized = true;
+
+    final sorted = List<Map<String, String>>.from(orders);
+    sorted.sort((a, b) {
+      final dateA = _parseDateString(a['date'] ?? '');
+      final dateB = _parseDateString(b['date'] ?? '');
+      final cmp = dateA.compareTo(dateB);
+      if (cmp != 0) return cmp;
+      final numA =
+          int.tryParse((a['id'] ?? '').replaceAll(RegExp(r'\D'), '')) ?? 0;
+      final numB =
+          int.tryParse((b['id'] ?? '').replaceAll(RegExp(r'\D'), '')) ?? 0;
+      return numA.compareTo(numB);
+    });
+
+    for (int i = 0; i < sorted.length; i++) {
+      final o = sorted[i];
+      final newSeqId = 'ORD-${i + 1}';
+      final docId = o['firestore_id'];
+      if (docId != null && o['id'] != newSeqId) {
+        await FirestoreService().updateOrder(docId, o['id']!, {'id': newSeqId});
+      }
+    }
   }
 
   void _applyFilters() {
@@ -146,6 +256,14 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
 
         return matchesSearch && matchesStatus && matchesSize && matchesCategory;
       }).toList();
+
+      _filteredOrders.sort((a, b) {
+        final idAStr = a['id'] ?? '';
+        final idBStr = b['id'] ?? '';
+        final idA = int.tryParse(idAStr.replaceAll(RegExp(r'\D'), '')) ?? 0;
+        final idB = int.tryParse(idBStr.replaceAll(RegExp(r'\D'), '')) ?? 0;
+        return _sortNewestFirst ? idB.compareTo(idA) : idA.compareTo(idB);
+      });
     });
   }
 
@@ -178,8 +296,6 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
         return Colors.orange;
       case 'Corporate':
         return Colors.indigo;
-      case 'Government':
-        return Colors.teal;
       default:
         return Colors.deepPurple;
     }
@@ -592,8 +708,24 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                       ];
                                       final dateStr =
                                           '${now.day} ${months[now.month - 1]} ${now.year}';
-                                      final newId =
-                                          'ORD-${now.millisecondsSinceEpoch.toString().substring(7)}';
+                                      int nextNum = 1;
+                                      if (_allOrdersList.isNotEmpty) {
+                                        for (final o in _allOrdersList) {
+                                          final idStr = o['id'] ?? '';
+                                          final numVal =
+                                              int.tryParse(
+                                                idStr.replaceAll(
+                                                  RegExp(r'\D'),
+                                                  '',
+                                                ),
+                                              ) ??
+                                              0;
+                                          if (numVal >= nextNum) {
+                                            nextNum = numVal + 1;
+                                          }
+                                        }
+                                      }
+                                      final newId = 'ORD-$nextNum';
 
                                       final nowStr = _formatDateTime(now);
                                       int paidVal =
@@ -1089,7 +1221,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                   children: [
                                     Text(
                                       order['clientName']!,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: SizeConstants.textLarge,
                                         fontWeight: FontWeight.bold,
                                         color: ColorConstant.primary,
@@ -1336,7 +1468,10 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                     ),
                                   ),
                                   child: Text(
-                                    order['status']!.toUpperCase(),
+                                    (order['status'] == 'Delivered'
+                                            ? 'Delivering'
+                                            : order['status']!)
+                                        .toUpperCase(),
                                     style: TextStyle(
                                       fontSize: SizeConstants.textTiny,
                                       fontWeight: FontWeight.bold,
@@ -1755,72 +1890,83 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                               ? parts[2]
                                               : 'GPay';
 
-                                          return Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 8,
+                                          return GestureDetector(
+                                            onLongPress: () => _deletePayment(
+                                              context,
+                                              idx,
+                                              paymentsList,
+                                              order,
+                                              setModalState,
                                             ),
-                                            decoration: BoxDecoration(
-                                              color: ColorConstant.background,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              border: Border.all(
-                                                color: ColorConstant.border,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 8,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: ColorConstant.background,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                                border: Border.all(
+                                                  color: ColorConstant.border,
+                                                ),
                                               ),
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 6,
-                                                            vertical: 2,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: ColorConstant
-                                                            .primary
-                                                            .withAlpha(15),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              4,
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 6,
+                                                              vertical: 2,
                                                             ),
-                                                      ),
-                                                      child: Text(
-                                                        method,
-                                                        style: const TextStyle(
-                                                          fontSize: 10,
-                                                          fontWeight:
-                                                              FontWeight.bold,
+                                                        decoration: BoxDecoration(
                                                           color: ColorConstant
-                                                              .primary,
+                                                              .primary
+                                                              .withAlpha(15),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                4,
+                                                              ),
+                                                        ),
+                                                        child: Text(
+                                                          method,
+                                                          style: const TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: ColorConstant
+                                                                .primary,
+                                                          ),
                                                         ),
                                                       ),
-                                                    ),
-                                                    const SizedBox(width: 10),
-                                                    Text(
-                                                      date,
-                                                      style: const TextStyle(
-                                                        fontSize: 11,
-                                                        color: ColorConstant
-                                                            .textSecondary,
+                                                      const SizedBox(width: 10),
+                                                      Text(
+                                                        date,
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          color: ColorConstant
+                                                              .textSecondary,
+                                                        ),
                                                       ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                Text(
-                                                  '+ ${formatRupee(amt)}',
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.green,
+                                                    ],
                                                   ),
-                                                ),
-                                              ],
+                                                  Text(
+                                                    '+ ${formatRupee(amt)}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: Colors.green,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           );
                                         },
@@ -1849,6 +1995,16 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                               label: 'Print Attachments',
                               addButtonLabel: 'Add Print',
                               fieldKey: 'print_attachments',
+                            ),
+                            const SizedBox(height: 20),
+                            // Delivery Attachments
+                            _buildAttachmentSection(
+                              context: context,
+                              setModalState: setModalState,
+                              order: order,
+                              label: 'Delivery Attachments',
+                              addButtonLabel: 'Add Delivery',
+                              fieldKey: 'delivery_attachments',
                             ),
                             const SizedBox(height: 20),
                             // Bill Attachments
@@ -2141,6 +2297,82 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
         );
       },
     );
+  }
+
+  void _deletePayment(
+    BuildContext context,
+    int idx,
+    List<String> paymentsList,
+    Map<String, String> order,
+    StateSetter setModalState,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Payment Record'),
+        content: const Text(
+          'Are you sure you want to delete this payment history record? This will reduce the total paid amount for this order.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      final remainingPayments = List<String>.from(paymentsList);
+      remainingPayments.removeAt(idx);
+      final updatedPayments = remainingPayments.join(';');
+
+      int newPaidAmt = 0;
+      for (var p in remainingPayments) {
+        final parts = p.split('|');
+        newPaidAmt += int.tryParse(parts[0]) ?? 0;
+      }
+
+      final totalAmountVal =
+          int.tryParse(
+            order['amount']?.replaceAll(RegExp(r'[^0-9]'), '') ?? '',
+          ) ??
+          0;
+
+      String updatedStatus = order['status'] ?? 'Initiated';
+      if (updatedStatus == 'Paid' && newPaidAmt < totalAmountVal) {
+        updatedStatus = 'Billed';
+      }
+
+      final updatedFields = {
+        'payments': updatedPayments,
+        'paidAmount': newPaidAmt.toString(),
+        'status': updatedStatus,
+      };
+
+      await FirestoreService().updateOrder(
+        order['firestore_id'],
+        order['id'] ?? '',
+        updatedFields,
+      );
+
+      setModalState(() {
+        order['payments'] = updatedPayments;
+        order['paidAmount'] = newPaidAmt.toString();
+        order['status'] = updatedStatus;
+      });
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Payment history record deleted.')),
+        );
+      }
+    }
   }
 
   void _showRecordPaymentDialog(
@@ -2548,19 +2780,44 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                     right: 12,
                     child: GestureDetector(
                       onTap: () async {
-                        imagesList.removeAt(index);
-                        final updated = imagesList.join(';');
-                        setModalState(() {
-                          order[fieldKey] = updated;
-                        });
-                        setState(() {
-                          order[fieldKey] = updated;
-                        });
-                        await FirestoreService().updateOrder(
-                          order['firestore_id'],
-                          order['id'] ?? '',
-                          {fieldKey: updated},
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Delete Attachment'),
+                            content: const Text(
+                              'Are you sure you want to delete this attachment permanently?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                child: const Text('Cancel'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.red,
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
                         );
+
+                        if (confirm == true) {
+                          imagesList.removeAt(index);
+                          final updated = imagesList.join(';');
+                          setModalState(() {
+                            order[fieldKey] = updated;
+                          });
+                          setState(() {
+                            order[fieldKey] = updated;
+                          });
+                          await FirestoreService().updateOrder(
+                            order['firestore_id'],
+                            order['id'] ?? '',
+                            {fieldKey: updated},
+                          );
+                        }
                       },
                       child: Container(
                         padding: const EdgeInsets.all(2),
@@ -2655,9 +2912,43 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
           children: [
             FadeInSlide(
               delay: const Duration(milliseconds: 50),
-              child: SearchFilterField(
-                controller: _searchController,
-                hintText: 'Search orders, clients...',
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SearchFilterField(
+                      controller: _searchController,
+                      hintText: 'Search orders, clients...',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    height: 48,
+                    width: 48,
+                    decoration: BoxDecoration(
+                      color: ColorConstant.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ColorConstant.border),
+                    ),
+                    child: IconButton(
+                      icon: Icon(
+                        _sortNewestFirst
+                            ? Icons.south_rounded
+                            : Icons.north_rounded,
+                        color: ColorConstant.primary,
+                        size: 20,
+                      ),
+                      tooltip: _sortNewestFirst
+                          ? 'Newest First'
+                          : 'Oldest First',
+                      onPressed: () {
+                        setState(() {
+                          _sortNewestFirst = !_sortNewestFirst;
+                          _applyFilters();
+                        });
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
@@ -2954,40 +3245,9 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                                       color: ColorConstant.textSecondary,
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: statusColor.withAlpha(20),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        if (order['status'] == 'Printing')
-                                          Container(
-                                            width: 6,
-                                            height: 6,
-                                            margin: const EdgeInsets.only(
-                                              right: 4,
-                                            ),
-                                            decoration: const BoxDecoration(
-                                              color: Colors.blue,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                        Text(
-                                          order['status']!,
-                                          style: TextStyle(
-                                            fontSize:
-                                                SizeConstants.textMicro + 1,
-                                            fontWeight: FontWeight.bold,
-                                            color: statusColor,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  GlowingStatusBadge(
+                                    status: order['status']!,
+                                    statusColor: statusColor,
                                   ),
                                 ],
                               ),
@@ -3126,6 +3386,56 @@ class _StatusDragTrackState extends State<StatusDragTrack>
   double _snapStart = 0.0;
   double _snapTarget = 0.0;
   int _targetIndex = 0;
+
+  String _getStatusLabel(String status, String currentStatus) {
+    if (status == 'Cancelled') return 'Cancelled';
+    if (status == 'Initiated') return 'Initiated';
+
+    final workflow = [
+      'Initiated',
+      'Designing',
+      'Printing',
+      'Delivered',
+      'Billed',
+      'Paid',
+    ];
+    final stepIndex = workflow.indexOf(status);
+    final currentIndex = workflow.indexOf(currentStatus);
+
+    if (stepIndex == -1) return status;
+
+    if (currentIndex == -1) {
+      if (status == 'Designing') return 'Yet to Design';
+      if (status == 'Printing') return 'Yet to Print';
+      if (status == 'Delivered') return 'Yet to Deliver';
+      if (status == 'Billed') return 'Yet to Bill';
+      if (status == 'Paid') return 'Yet to Pay';
+      return status;
+    }
+
+    if (stepIndex < currentIndex) {
+      if (status == 'Designing') return 'Designed';
+      if (status == 'Printing') return 'Printed';
+      if (status == 'Delivered') return 'Delivered';
+      if (status == 'Billed') return 'Billed';
+      if (status == 'Paid') return 'Paid';
+      return status;
+    } else if (stepIndex == currentIndex) {
+      if (status == 'Designing') return 'Designing';
+      if (status == 'Printing') return 'Printing';
+      if (status == 'Delivered') return 'Delivering';
+      if (status == 'Billed') return 'Billing';
+      if (status == 'Paid') return 'Paid';
+      return status;
+    } else {
+      if (status == 'Designing') return 'Yet to Design';
+      if (status == 'Printing') return 'Yet to Print';
+      if (status == 'Delivered') return 'Yet to Deliver';
+      if (status == 'Billed') return 'Yet to Bill';
+      if (status == 'Paid') return 'Yet to Pay';
+      return status;
+    }
+  }
 
   @override
   void initState() {
@@ -3350,75 +3660,204 @@ class _StatusDragTrackState extends State<StatusDragTrack>
                 ),
                 const SizedBox(height: 10),
                 // Timeline Dates, Status Labels, and Times under nodes
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: List.generate(widget.statuses.length, (index) {
-                    final status = widget.statuses[index];
-                    final isCurrent = status == currentStatus;
-                    final bool isVisited = index <= activeIndex;
-                    final dateTime = _getTimelineDateTime(
-                      status,
-                      index,
-                      activeIndex,
-                    );
-
-                    return SizedBox(
-                      width: stepWidth,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 18),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: ColorConstant.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: ColorConstant.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
                         children: [
-                          Text(
-                            dateTime['date']!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 8,
-                              color: isVisited
-                                  ? ColorConstant.textSecondary
-                                  : ColorConstant.textDisabled,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
+                          Icon(
+                            Icons.history_rounded,
+                            size: 16,
+                            color: ColorConstant.textSecondary,
                           ),
-                          const SizedBox(height: 4),
+                          SizedBox(width: 8),
                           Text(
-                            status,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            'Status Progression & Timeline',
                             style: TextStyle(
-                              fontSize: isCurrent ? 11 : 9.5,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              color: isCurrent
-                                  ? widget.getStatusColor(status)
-                                  : ColorConstant.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            dateTime['time']!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 8,
-                              color: isVisited
-                                  ? ColorConstant.textSecondary
-                                  : ColorConstant.textDisabled,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                              fontSize: SizeConstants.textSemiSmall,
+                              fontWeight: FontWeight.bold,
+                              color: ColorConstant.textPrimary,
                             ),
                           ),
                         ],
                       ),
-                    );
-                  }),
+                      const Divider(height: 24, color: ColorConstant.divider),
+                      ...widget.statuses.map((status) {
+                        final index = widget.statuses.indexOf(status);
+                        final dateTime = _getTimelineDateTime(
+                          status,
+                          index,
+                          activeIndex,
+                        );
+                        final bool isVisited = index <= activeIndex;
+                        final bool isCurrent = status == currentStatus;
+                        final String label = _getStatusLabel(
+                          status,
+                          currentStatus,
+                        );
+                        final bool hasTime = dateTime['time'] != '—';
+
+                        Color stepColor = isVisited
+                            ? widget.getStatusColor(status)
+                            : ColorConstant.textDisabled;
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6.0),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: stepColor,
+                                  shape: BoxShape.circle,
+                                  boxShadow: isCurrent
+                                      ? [
+                                          BoxShadow(
+                                            color: stepColor.withAlpha(80),
+                                            blurRadius: 6,
+                                            spreadRadius: 2,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: SizeConstants.textVSmall,
+                                    fontWeight: isCurrent
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                    color: isCurrent
+                                        ? stepColor
+                                        : (isVisited
+                                              ? ColorConstant.textPrimary
+                                              : ColorConstant.textDisabled),
+                                  ),
+                                ),
+                              ),
+                              if (isVisited && hasTime)
+                                Text(
+                                  '${dateTime['date']} at ${dateTime['time']}',
+                                  style: const TextStyle(
+                                    fontSize: SizeConstants.textTiny,
+                                    color: ColorConstant.textSecondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
                 ),
               ],
             );
           },
+        );
+      },
+    );
+  }
+}
+
+class GlowingStatusBadge extends StatefulWidget {
+  final String status;
+  final Color statusColor;
+
+  const GlowingStatusBadge({
+    super.key,
+    required this.status,
+    required this.statusColor,
+  });
+
+  @override
+  State<GlowingStatusBadge> createState() => _GlowingStatusBadgeState();
+}
+
+class _GlowingStatusBadgeState extends State<GlowingStatusBadge>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _glowAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat(reverse: true);
+
+    _glowAnimation = Tween<double>(
+      begin: 0.3,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _glowAnimation,
+      builder: (context, child) {
+        final double value = _glowAnimation.value;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: widget.statusColor.withOpacity(0.12 * value),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: widget.statusColor.withOpacity(0.4 * value),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: widget.statusColor.withOpacity(0.2 * value),
+                blurRadius: 4 * value,
+                spreadRadius: 0.5 * value,
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.status == 'Printing')
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: widget.statusColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              Text(
+                widget.status == 'Delivered' ? 'Delivering' : widget.status,
+                style: TextStyle(
+                  fontSize: SizeConstants.textMicro + 1,
+                  fontWeight: FontWeight.bold,
+                  color: widget.statusColor,
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

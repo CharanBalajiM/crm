@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:sba_crm/widgets/search_filter_field.dart';
@@ -24,19 +23,40 @@ class PortfolioManagementScreen extends StatefulWidget {
 class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
   List<Map<String, String>> _allProjectsList = [];
   List<Map<String, String>> get _allProjects => _allProjectsList;
+  List<Map<String, String>> _allOrdersList = [];
+  List<Map<String, String>> _allCustomersList = [];
   StreamSubscription? _ordersSubscription;
+  StreamSubscription? _customersSubscription;
+
+  final GlobalKey<PopupMenuButtonState<String>> _sizeMenuKey = GlobalKey();
+  final GlobalKey<PopupMenuButtonState<String>> _categoryMenuKey = GlobalKey();
 
   List<Map<String, String>> _filteredProjects = [];
-  String _selectedTag = 'All';
+  String _selectedSize = 'All';
+  String _selectedCategory = 'All';
+  bool _sortNewestFirst = true;
   final TextEditingController _searchController = TextEditingController();
 
-  final List<String> _tags = [
+  final List<String> _sizes = const [
     'All',
-    'Sunpack Sign',
-    'Signboard',
-    'Flyer',
-    'Clothing',
-    'Brochure',
+    '1x1',
+    '1x1.5',
+    '1.5x2(24x16)',
+    '1.5x2(24x18)',
+    '2x2 (Square)',
+    '2x2 (Diamond)',
+    '2x3(24x32)',
+    '2x3(24x36)',
+    '2x4',
+    'Autotop',
+  ];
+
+  final List<String> _categories = const [
+    'All',
+    'School',
+    'College',
+    'Corporate',
+    'Other',
   ];
 
   @override
@@ -46,7 +66,19 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
     _ordersSubscription = FirestoreService().getOrdersStream().listen((orders) {
       if (mounted) {
         setState(() {
+          _allOrdersList = orders;
           _allProjectsList = _generateProjectsFromOrders(orders);
+        });
+        _applyFilters();
+      }
+    });
+    _customersSubscription = FirestoreService().getCustomersStream().listen((
+      customers,
+    ) {
+      if (mounted) {
+        setState(() {
+          _allCustomersList = customers;
+          _allProjectsList = _generateProjectsFromOrders(_allOrdersList);
         });
         _applyFilters();
       }
@@ -56,36 +88,50 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
   @override
   void dispose() {
     _ordersSubscription?.cancel();
+    _customersSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  List<Map<String, String>> _generateProjectsFromOrders(List<Map<String, String>> orders) {
+  List<Map<String, String>> _generateProjectsFromOrders(
+    List<Map<String, String>> orders,
+  ) {
     final List<Map<String, String>> projects = [];
 
     for (final order in orders) {
-      final imagesStr = order['images'] ?? '';
-      if (imagesStr.isNotEmpty) {
-        final product = order['product']!.toLowerCase();
-        String tag = 'Signboard';
-        if (product.contains('flyer')) {
-          tag = 'Flyer';
-        } else if (product.contains('t-shirt') || product.contains('clothing') || product.contains('brand')) {
-          tag = 'Clothing';
-        } else if (product.contains('brochure')) {
-          tag = 'Brochure';
-        } else if (product.contains('board') || product.contains('sunpack')) {
-          tag = 'Sunpack Sign';
-        }
+      final designImages = order['images'] ?? '';
+      final printImages = order['print_attachments'] ?? '';
+
+      final List<String> combinedList = [];
+      if (designImages.isNotEmpty) {
+        combinedList.addAll(designImages.split(';').where((s) => s.isNotEmpty));
+      }
+      if (printImages.isNotEmpty) {
+        combinedList.addAll(printImages.split(';').where((s) => s.isNotEmpty));
+      }
+
+      if (combinedList.isNotEmpty) {
+        final combinedImagesStr = combinedList.join(';');
+        final sizeTag = order['size'] ?? '1x1';
+
+        final clientName = order['clientName'] ?? '';
+        final customer = _allCustomersList.firstWhere(
+          (c) => c['name'] == clientName,
+          orElse: () => {},
+        );
+        final clientCategory = customer['category'] ?? 'Other';
 
         projects.add({
           'id': 'PRJ-${order['id']}',
           'customer': order['clientName']!,
           'product': order['product']!,
           'date': order['date']!,
-          'tag': tag,
-          'description': order['comments'] ?? 'Design showcase for ${order['clientName']} ${order['product']}.',
-          'images': imagesStr,
+          'tag': sizeTag,
+          'category': clientCategory.isNotEmpty ? clientCategory : 'Other',
+          'description':
+              order['comments'] ??
+              'Design showcase for ${order['clientName']} ${order['product']}.',
+          'images': combinedImagesStr,
         });
       }
     }
@@ -100,32 +146,61 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
         final matchesSearch =
             project['customer']!.toLowerCase().contains(query) ||
             project['product']!.toLowerCase().contains(query);
-        final matchesTag =
-            _selectedTag == 'All' || project['tag'] == _selectedTag;
-        return matchesSearch && matchesTag;
+        final matchesSize =
+            _selectedSize == 'All' || project['tag'] == _selectedSize;
+        final matchesCategory =
+            _selectedCategory == 'All' ||
+            project['category'] == _selectedCategory;
+        return matchesSearch && matchesSize && matchesCategory;
       }).toList();
-    });
-  }
 
-  void _onTagSelected(String tag) {
-    setState(() {
-      _selectedTag = tag;
+      _filteredProjects.sort((a, b) {
+        final idAStr = a['id'] ?? '';
+        final idBStr = b['id'] ?? '';
+        final idA = int.tryParse(idAStr.replaceAll(RegExp(r'\D'), '')) ?? 0;
+        final idB = int.tryParse(idBStr.replaceAll(RegExp(r'\D'), '')) ?? 0;
+        return _sortNewestFirst ? idB.compareTo(idA) : idA.compareTo(idB);
+      });
     });
-    _applyFilters();
   }
 
   Color _getTagColor(String tag) {
     switch (tag) {
-      case 'Sunpack Sign':
+      case '1x1':
         return Colors.indigo;
-      case 'Signboard':
+      case '1x1.5':
         return Colors.red;
-      case 'Flyer':
+      case '1.5x2(24x16)':
         return Colors.teal;
-      case 'Clothing':
+      case '1.5x2(24x18)':
         return Colors.amber.shade800;
-      case 'Brochure':
+      case '2x2 (Square)':
         return Colors.blue;
+      case '2x2 (Diamond)':
+        return Colors.purple;
+      case '2x3(24x32)':
+        return Colors.green;
+      case '2x3(24x36)':
+        return Colors.orange;
+      case '2x4':
+        return Colors.pink;
+      case 'Autotop':
+        return Colors.deepOrange;
+      default:
+        return Colors.blueGrey;
+    }
+  }
+
+  Color _getCategoryColor(String category) {
+    switch (category) {
+      case 'School':
+        return Colors.blue;
+      case 'College':
+        return Colors.purple;
+      case 'Corporate':
+        return Colors.teal;
+      case 'Other':
+        return Colors.grey;
       default:
         return Colors.blueGrey;
     }
@@ -333,100 +408,25 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
                           height: 120,
                           child: ListView.builder(
                             scrollDirection: Axis.horizontal,
-                            itemCount: imagesList.length + 1,
+                            itemCount: imagesList.length,
                             itemBuilder: (context, index) {
-                              if (index == imagesList.length) {
-                                // Add photo option card
-                                return GestureDetector(
-                                  onTap: () => _showAddPhotoOptions(
-                                    context,
-                                    setModalState,
-                                    project,
-                                  ),
-                                  child: Container(
-                                    width: 120,
-                                    height: 120,
-                                    margin: const EdgeInsets.only(right: 10),
-                                    decoration: BoxDecoration(
-                                      color: ColorConstant.background,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: ColorConstant.border,
-                                      ),
-                                    ),
-                                    child: const Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.add_a_photo_rounded,
-                                          color: ColorConstant.primary,
-                                          size: 28,
-                                        ),
-                                        SizedBox(height: 6),
-                                        Text(
-                                          'Add Photo',
-                                          style: TextStyle(
-                                            fontSize: SizeConstants.textMicro,
-                                            fontWeight: FontWeight.bold,
-                                            color: ColorConstant.textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }
-
                               final path = imagesList[index];
-                              return Stack(
-                                children: [
-                                  GestureDetector(
-                                    onTap: () =>
-                                        _showImagePreviewDialog(context, path),
-                                    child: Container(
-                                      width: 120,
-                                      height: 120,
-                                      margin: const EdgeInsets.only(right: 10),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: ColorConstant.border,
-                                        ),
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: _buildImageWidget(path),
+                              return GestureDetector(
+                                onTap: () =>
+                                    _showImagePreviewDialog(context, path),
+                                child: Container(
+                                  width: 120,
+                                  height: 120,
+                                  margin: const EdgeInsets.only(right: 10),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: ColorConstant.border,
                                     ),
                                   ),
-                                  Positioned(
-                                    top: 6,
-                                    right: 16,
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        imagesList.removeAt(index);
-                                        final updated = imagesList.join(';');
-                                        setModalState(() {
-                                          project['images'] = updated;
-                                        });
-                                        setState(() {
-                                          project['images'] = updated;
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.all(3),
-                                        decoration: const BoxDecoration(
-                                          color: Colors.black54,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.close_rounded,
-                                          size: 14,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                  clipBehavior: Clip.antiAlias,
+                                  child: _buildImageWidget(path),
+                                ),
                               );
                             },
                           ),
@@ -530,104 +530,6 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
     );
   }
 
-  void _showAddPhotoOptions(
-    BuildContext context,
-    StateSetter setModalState,
-    Map<String, String> project,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: ColorConstant.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 15),
-                decoration: BoxDecoration(
-                  color: ColorConstant.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Text(
-                'Add Photo to Gallery',
-                style: TextStyle(
-                  fontSize: SizeConstants.textMedium,
-                  fontWeight: FontWeight.bold,
-                  color: ColorConstant.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              ListTile(
-                leading: const Icon(
-                  Icons.photo_library_rounded,
-                  color: ColorConstant.primary,
-                ),
-                title: const Text('Choose from Gallery'),
-                onTap: () async {
-                  Navigator.pop(sheetCtx);
-                  final picker = ImagePicker();
-                  final XFile? image = await picker.pickImage(
-                    source: ImageSource.gallery,
-                  );
-                  if (image != null) {
-                    _appendPhotoToProject(image.path, setModalState, project);
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.camera_alt_rounded,
-                  color: ColorConstant.primary,
-                ),
-                title: const Text('Take a Photo'),
-                onTap: () async {
-                  Navigator.pop(sheetCtx);
-                  final picker = ImagePicker();
-                  final XFile? image = await picker.pickImage(
-                    source: ImageSource.camera,
-                  );
-                  if (image != null) {
-                    _appendPhotoToProject(image.path, setModalState, project);
-                  }
-                },
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _appendPhotoToProject(
-    String path,
-    StateSetter setModalState,
-    Map<String, String> project,
-  ) {
-    final imagesStr = project['images'] ?? '';
-    final imagesList = imagesStr.isNotEmpty
-        ? imagesStr.split(';').where((s) => s.isNotEmpty).toList()
-        : <String>[];
-    imagesList.add(path);
-    final updated = imagesList.join(';');
-
-    setModalState(() {
-      project['images'] = updated;
-    });
-    setState(() {
-      project['images'] = updated;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return CustomScreenLayout(
@@ -642,50 +544,78 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
             // Search Field
             FadeInSlide(
               delay: const Duration(milliseconds: 50),
-              child: SearchFilterField(
-                controller: _searchController,
-                hintText: 'Search campaigns or clients...',
-                onChanged: _applyFilters,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SearchFilterField(
+                      controller: _searchController,
+                      hintText: 'Search campaigns or clients...',
+                      onChanged: _applyFilters,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    height: 48,
+                    width: 48,
+                    decoration: BoxDecoration(
+                      color: ColorConstant.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ColorConstant.border),
+                    ),
+                    child: IconButton(
+                      icon: Icon(
+                        _sortNewestFirst ? Icons.south_rounded : Icons.north_rounded,
+                        color: ColorConstant.primary,
+                        size: 20,
+                      ),
+                      tooltip: _sortNewestFirst ? 'Newest First' : 'Oldest First',
+                      onPressed: () {
+                        setState(() {
+                          _sortNewestFirst = !_sortNewestFirst;
+                          _applyFilters();
+                        });
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
-            // Category Filter Chips
+            // Size & Category Dropdowns
             FadeInSlide(
               delay: const Duration(milliseconds: 100),
-              child: SizedBox(
-                height: 38,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _tags.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final tag = _tags[index];
-                    final isSelected = tag == _selectedTag;
-                    final tagColor = tag == 'All'
-                        ? ColorConstant.primary
-                        : _getTagColor(tag);
-
-                    return ChoiceChip(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    // All Reset Chip
+                    ChoiceChip(
                       label: Text(
-                        tag,
+                        'All',
                         style: TextStyle(
-                          color: isSelected
+                          color:
+                              (_selectedSize == 'All' &&
+                                  _selectedCategory == 'All')
                               ? Colors.white
                               : ColorConstant.textSecondary,
-                          fontWeight: isSelected
+                          fontWeight:
+                              (_selectedSize == 'All' &&
+                                  _selectedCategory == 'All')
                               ? FontWeight.bold
                               : FontWeight.normal,
                           fontSize: SizeConstants.textSemiSmall,
                         ),
                       ),
-                      selected: isSelected,
-                      selectedColor: tagColor,
+                      selected:
+                          _selectedSize == 'All' && _selectedCategory == 'All',
+                      selectedColor: ColorConstant.primary,
                       backgroundColor: ColorConstant.surface,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
-                          color: isSelected
+                          color:
+                              (_selectedSize == 'All' &&
+                                  _selectedCategory == 'All')
                               ? Colors.transparent
                               : ColorConstant.border,
                           width: 1,
@@ -693,11 +623,167 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
                       ),
                       onSelected: (selected) {
                         if (selected) {
-                          _onTagSelected(tag);
+                          setState(() {
+                            _selectedSize = 'All';
+                            _selectedCategory = 'All';
+                          });
+                          _applyFilters();
                         }
                       },
-                    );
-                  },
+                    ),
+                    const SizedBox(width: 8),
+                    // Size Dropdown
+                    PopupMenuButton<String>(
+                      key: _sizeMenuKey,
+                      onSelected: (size) {
+                        setState(() {
+                          _selectedSize = size;
+                        });
+                        _applyFilters();
+                      },
+                      itemBuilder: (context) {
+                        return _sizes.map((size) {
+                          return PopupMenuItem<String>(
+                            value: size,
+                            child: Row(
+                              children: [
+                                if (_selectedSize == size)
+                                  const Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                    color: ColorConstant.primary,
+                                  )
+                                else
+                                  const SizedBox(width: 18),
+                                const SizedBox(width: 8),
+                                Text(size),
+                              ],
+                            ),
+                          );
+                        }).toList();
+                      },
+                      child: ChoiceChip(
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _selectedSize != 'All'
+                                  ? 'Size: $_selectedSize'
+                                  : 'Size',
+                              style: TextStyle(
+                                color: _selectedSize != 'All'
+                                    ? Colors.white
+                                    : ColorConstant.textSecondary,
+                                fontWeight: _selectedSize != 'All'
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                fontSize: SizeConstants.textSemiSmall,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.arrow_drop_down_rounded,
+                              size: 18,
+                              color: _selectedSize != 'All'
+                                  ? Colors.white
+                                  : ColorConstant.textSecondary,
+                            ),
+                          ],
+                        ),
+                        selected: _selectedSize != 'All',
+                        selectedColor: ColorConstant.primary,
+                        backgroundColor: ColorConstant.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: _selectedSize != 'All'
+                                ? Colors.transparent
+                                : ColorConstant.border,
+                            width: 1,
+                          ),
+                        ),
+                        onSelected: (_) {
+                          _sizeMenuKey.currentState?.showButtonMenu();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Category Dropdown
+                    PopupMenuButton<String>(
+                      key: _categoryMenuKey,
+                      onSelected: (category) {
+                        setState(() {
+                          _selectedCategory = category;
+                        });
+                        _applyFilters();
+                      },
+                      itemBuilder: (context) {
+                        return _categories.map((category) {
+                          return PopupMenuItem<String>(
+                            value: category,
+                            child: Row(
+                              children: [
+                                if (_selectedCategory == category)
+                                  const Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                    color: ColorConstant.primary,
+                                  )
+                                else
+                                  const SizedBox(width: 18),
+                                const SizedBox(width: 8),
+                                Text(category),
+                              ],
+                            ),
+                          );
+                        }).toList();
+                      },
+                      child: ChoiceChip(
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _selectedCategory != 'All'
+                                  ? 'Category: $_selectedCategory'
+                                  : 'Category',
+                              style: TextStyle(
+                                color: _selectedCategory != 'All'
+                                    ? Colors.white
+                                    : ColorConstant.textSecondary,
+                                fontWeight: _selectedCategory != 'All'
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                fontSize: SizeConstants.textSemiSmall,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.arrow_drop_down_rounded,
+                              size: 18,
+                              color: _selectedCategory != 'All'
+                                  ? Colors.white
+                                  : ColorConstant.textSecondary,
+                            ),
+                          ],
+                        ),
+                        selected: _selectedCategory != 'All',
+                        selectedColor: ColorConstant.primary,
+                        backgroundColor: ColorConstant.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: _selectedCategory != 'All'
+                                ? Colors.transparent
+                                : ColorConstant.border,
+                            width: 1,
+                          ),
+                        ),
+                        onSelected: (_) {
+                          _categoryMenuKey.currentState?.showButtonMenu();
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -810,29 +896,61 @@ class _PortfolioManagementScreenState extends State<PortfolioManagementScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _getTagColor(
-                                              project['tag']!,
-                                            ).withAlpha(20),
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            project['tag']!,
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                              color: _getTagColor(
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: _getTagColor(
+                                                  project['tag']!,
+                                                ).withAlpha(20),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
                                                 project['tag']!,
+                                                style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: _getTagColor(
+                                                    project['tag']!,
+                                                  ),
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: _getCategoryColor(
+                                                  project['category'] ??
+                                                      'Other',
+                                                ).withAlpha(20),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                project['category'] ?? 'Other',
+                                                style: TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: _getCategoryColor(
+                                                    project['category'] ??
+                                                        'Other',
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                         const SizedBox(height: 6),
                                         Text(

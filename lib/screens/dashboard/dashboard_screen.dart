@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sba_crm/constants/router_constant.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/size_constant.dart';
 import 'package:auto_size_text/auto_size_text.dart';
@@ -27,6 +29,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   int _activeOrdersCount = 0;
   List<double> _sparklineData = const [0.8, 0.7, 0.45, 0.6, 0.15];
   double _percentageChange = 0.0;
+  List<Map<String, String>> _orders = [];
+  List<Map<String, String>> _customersList = [];
 
   late AnimationController _chartAnimationController;
   late Animation<double> _chartAnimation;
@@ -46,6 +50,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (mounted) {
         setState(() {
           _customersCount = customers.length;
+          _customersList = customers;
         });
       }
     });
@@ -145,6 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
 
         setState(() {
+          _orders = orders;
           _designingCount = designing;
           _printingCount = printing;
           _deliveredCount = delivered;
@@ -268,20 +274,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ],
               ),
             ),
-            const SizedBox(height: 28),
-
-            // 6. Portfolio Preview
-            FadeInSlide(
-              delay: const Duration(milliseconds: 400),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSectionHeader('Portfolio Preview'),
-                  const SizedBox(height: 14),
-                  _buildPortfolioPreview(),
-                ],
-              ),
-            ),
             const SizedBox(height: 32),
           ],
         ),
@@ -330,6 +322,53 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
       ],
     );
+  }
+
+  String _getStatusLabel(String status, String currentStatus) {
+    final workflow = [
+      'Initiated',
+      'Designing',
+      'Printing',
+      'Delivered',
+      'Billed',
+      'Paid',
+    ];
+    final stepIndex = workflow.indexOf(status);
+    final currentIndex = workflow.indexOf(currentStatus);
+
+    if (stepIndex == -1) return status;
+
+    if (currentIndex == -1) {
+      if (status == 'Designing') return 'Yet to Design';
+      if (status == 'Printing') return 'Yet to Print';
+      if (status == 'Delivered') return 'Yet to Deliver';
+      if (status == 'Billed') return 'Yet to Bill';
+      if (status == 'Paid') return 'Yet to Pay';
+      return status;
+    }
+
+    if (stepIndex < currentIndex) {
+      if (status == 'Designing') return 'Designed';
+      if (status == 'Printing') return 'Printed';
+      if (status == 'Delivered') return 'Delivered';
+      if (status == 'Billed') return 'Billed';
+      if (status == 'Paid') return 'Paid';
+      return status;
+    } else if (stepIndex == currentIndex) {
+      if (status == 'Designing') return 'Designing';
+      if (status == 'Printing') return 'Printing';
+      if (status == 'Delivered') return 'Delivering';
+      if (status == 'Billed') return 'Billing';
+      if (status == 'Paid') return 'Paid';
+      return status;
+    } else {
+      if (status == 'Designing') return 'Yet to Design';
+      if (status == 'Printing') return 'Yet to Print';
+      if (status == 'Delivered') return 'Yet to Deliver';
+      if (status == 'Billed') return 'Yet to Bill';
+      if (status == 'Paid') return 'Yet to Pay';
+      return status;
+    }
   }
 
   Widget _buildPrimaryKPICard() {
@@ -619,32 +658,37 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildRecentOrders() {
-    final mockOrders = [
-      {
-        'customer': 'ABC Engineering College',
-        'product': 'Admission Board',
-        'quantity': '150 Pieces',
-        'status': 'Printing',
-        'due': 'Due Tomorrow',
-        'amount': '₹45,000',
-      },
-      {
-        'customer': 'Sri Krishna Hospital',
-        'product': 'Directional Boards',
-        'quantity': '20 Pieces',
-        'status': 'Designing',
-        'due': 'Due in 3 days',
-        'amount': '₹12,500',
-      },
-      {
-        'customer': 'Vignesh School',
-        'product': 'No-Parking Sunpacks',
-        'quantity': '500 Pieces',
-        'status': 'Initiated',
-        'due': 'Pending Review',
-        'amount': '₹8,000',
-      },
-    ];
+    if (_orders.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        decoration: BoxDecoration(
+          color: ColorConstant.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: ColorConstant.border),
+        ),
+        child: const Center(
+          child: Text(
+            'No orders found.',
+            style: TextStyle(
+              color: ColorConstant.textSecondary,
+              fontSize: SizeConstants.textVSmall,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final sortedOrders = List<Map<String, String>>.from(_orders);
+    sortedOrders.sort((a, b) {
+      final idA =
+          int.tryParse((a['id'] ?? '').replaceAll(RegExp(r'\D'), '')) ?? 0;
+      final idB =
+          int.tryParse((b['id'] ?? '').replaceAll(RegExp(r'\D'), '')) ?? 0;
+      return idB.compareTo(idA);
+    });
+
+    final recentOrdersList = sortedOrders.take(3).toList();
 
     return Card(
       margin: EdgeInsets.zero,
@@ -652,7 +696,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: ListView.separated(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: mockOrders.length,
+        itemCount: recentOrdersList.length,
         separatorBuilder: (context, index) => const Divider(
           height: 1,
           indent: 70,
@@ -660,9 +704,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           color: ColorConstant.divider,
         ),
         itemBuilder: (context, index) {
-          final order = mockOrders[index];
+          final order = recentOrdersList[index];
+          final currentStatus = order['status'] ?? 'Initiated';
           Color statusColor;
-          switch (order['status']) {
+          switch (currentStatus) {
             case 'Initiated':
               statusColor = Colors.indigo;
               break;
@@ -685,14 +730,19 @@ class _DashboardScreenState extends State<DashboardScreen>
               statusColor = Colors.grey;
           }
 
-          final customerInitials = order['customer']!
+          final clientName = order['clientName'] ?? '';
+          final customerInitials = clientName
               .split(' ')
               .take(2)
               .map((e) => e.isNotEmpty ? e[0] : '')
               .join();
 
           return InkWell(
-            onTap: () {},
+            onTap: () {
+              context.go(
+                '${RouterConstant.orderManagementRoute}?orderId=${Uri.encodeComponent(order['id']!)}',
+              );
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 vertical: 12.0,
@@ -724,7 +774,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          order['customer']!,
+                          clientName,
                           style: const TextStyle(
                             fontSize: SizeConstants.textRegular,
                             fontWeight: FontWeight.bold,
@@ -735,7 +785,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                         const SizedBox(height: 4),
                         AutoSizeText(
-                          '${order['product']!}\n${order['quantity']!}',
+                          '${order['product'] ?? ''}\n${order['qty'] ?? ''} Pieces',
                           style: const TextStyle(
                             fontSize: SizeConstants.textSemiSmall,
                             color: ColorConstant.textSecondary,
@@ -751,7 +801,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        order['amount']!,
+                        order['amount'] ?? '₹0',
                         style: const TextStyle(
                           fontSize: SizeConstants.textVSmall,
                           fontWeight: FontWeight.bold,
@@ -781,7 +831,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              order['status']!,
+                              currentStatus == 'Delivered'
+                                  ? 'Delivering'
+                                  : currentStatus,
                               style: TextStyle(
                                 fontSize: SizeConstants.textTiny,
                                 fontWeight: FontWeight.bold,
@@ -803,22 +855,28 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildRecentCustomers() {
-    final mockCustomers = [
-      {
-        'name': 'ABC Engineering College',
-        'initials': 'AE',
-        'category': 'College',
-        'ordersCount': '12 Orders',
-        'totalBilling': '₹1,80,000',
-      },
-      {
-        'name': 'Sri Krishna Hospital',
-        'initials': 'SK',
-        'category': 'Hospital',
-        'ordersCount': '4 Orders',
-        'totalBilling': '₹48,000',
-      },
-    ];
+    if (_customersList.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        decoration: BoxDecoration(
+          color: ColorConstant.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: ColorConstant.border),
+        ),
+        child: const Center(
+          child: Text(
+            'No customers found.',
+            style: TextStyle(
+              color: ColorConstant.textSecondary,
+              fontSize: SizeConstants.textVSmall,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final recentCustomersList = _customersList.reversed.take(3).toList();
 
     return Card(
       margin: EdgeInsets.zero,
@@ -827,7 +885,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
-        itemCount: mockCustomers.length,
+        itemCount: recentCustomersList.length,
         separatorBuilder: (context, index) => const Divider(
           height: 1,
           indent: 68,
@@ -835,18 +893,25 @@ class _DashboardScreenState extends State<DashboardScreen>
           color: ColorConstant.divider,
         ),
         itemBuilder: (context, index) {
-          final customer = mockCustomers[index];
-          final cat = customer['category']!;
+          final customer = recentCustomersList[index];
+          final cat = customer['category'] ?? 'Other';
           Color catColor = cat == 'College'
               ? Colors.indigo
-              : cat == 'Hospital'
-              ? Colors.red
               : cat == 'School'
               ? Colors.teal
+              : cat == 'Corporate'
+              ? Colors.blue
               : Colors.blueGrey;
 
+          final name = customer['name'] ?? '';
+          final initials = customer['initials'] ?? 'C';
+
           return InkWell(
-            onTap: () {},
+            onTap: () {
+              context.go(
+                '${RouterConstant.customerManagementRoute}?customerName=${Uri.encodeComponent(name)}',
+              );
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 vertical: 12.0,
@@ -854,7 +919,6 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               child: Row(
                 children: [
-                  // Initials Avatar
                   Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
@@ -868,7 +932,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       foregroundColor: catColor,
                       radius: 20,
                       child: Text(
-                        customer['initials']!,
+                        initials,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: SizeConstants.textSemiSmall,
@@ -877,13 +941,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ),
                   const SizedBox(width: 14),
-                  // Aligned Info & Billing Column
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AutoSizeText(
-                          customer['name']!,
+                          name,
                           style: const TextStyle(
                             fontSize: SizeConstants.textVSmall,
                             fontWeight: FontWeight.bold,
@@ -917,7 +980,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               ),
                             ),
                             AutoSizeText(
-                              customer['totalBilling']!,
+                              customer['totalBilling'] ?? '₹0',
                               style: const TextStyle(
                                 fontSize: SizeConstants.textVSmall,
                                 fontWeight: FontWeight.bold,
@@ -940,7 +1003,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                             const SizedBox(width: 4),
                             AutoSizeText(
-                              customer['ordersCount']!,
+                              '${customer['ordersCount'] ?? '0'} Orders',
                               style: const TextStyle(
                                 fontSize: SizeConstants.textSemiSmall,
                                 color: ColorConstant.textSecondary,
@@ -968,403 +1031,461 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildActivityTimeline() {
-    final activities = [
-      {
-        'status': 'Initiated',
-        'time': '09:00 AM',
-        'desc': 'Order requirements and dimensions finalized',
-        'isCompleted': true,
-        'actor': 'Arun (Admin)',
-      },
-      {
-        'status': 'Designing',
-        'time': '10:30 AM',
-        'desc': 'Layout proof generated and approved by principal',
-        'isCompleted': true,
-        'actor': 'Vikas (Designer)',
-      },
-      {
-        'status': 'Printing',
-        'time': '01:15 PM',
-        'desc': '150 Sunpack boards printed and packed',
-        'isCompleted': true,
-        'actor': 'Erode Printers (Vendor)',
-      },
-      {
-        'status': 'Delivered',
-        'time': '04:30 PM',
-        'desc': 'Boards delivered directly to college campus',
-        'isCompleted': true,
-        'actor': 'Logistics Team',
-      },
-      {
-        'status': 'Billed',
-        'time': '05:00 PM',
-        'desc': 'Invoice #SBA-2026-104 emailed to accounts team',
-        'isCompleted': true,
-        'isActive': true, // Active step
-        'actor': 'Accounts',
-      },
-      {
-        'status': 'Paid',
-        'time': 'Pending',
-        'desc': 'NEFT bank transfer verification pending',
-        'isCompleted': false,
-        'actor': 'Client Accounts',
-      },
-    ];
+    final activeOrders = _orders.where((o) {
+      final status = o['status'] ?? 'Initiated';
+      return status != 'Paid' && status != 'Cancelled';
+    }).toList();
 
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: activities.length,
-      itemBuilder: (context, index) {
-        final act = activities[index];
-        final isLast = index == activities.length - 1;
-        final isCompleted = act['isCompleted'] as bool;
-        final isActive = act['isActive'] == true;
+    activeOrders.sort((a, b) {
+      final idA = a['id'] ?? '';
+      final idB = b['id'] ?? '';
+      return idB.compareTo(idA);
+    });
 
-        Color getStatusColor(String status) {
-          switch (status) {
-            case 'Initiated':
-              return Colors.indigo;
-            case 'Designing':
-              return Colors.amber;
-            case 'Printing':
-              return Colors.blue;
-            case 'Delivered':
-              return Colors.green;
-            case 'Billed':
-              return Colors.purple;
-            case 'Paid':
-              return Colors.teal;
-            default:
-              return Colors.grey;
+    if (activeOrders.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+        decoration: BoxDecoration(
+          color: ColorConstant.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: ColorConstant.border),
+        ),
+        child: const Center(
+          child: Text(
+            'No active orders found.',
+            style: TextStyle(
+              color: ColorConstant.textSecondary,
+              fontSize: SizeConstants.textVSmall,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 530,
+      child: PageView.builder(
+        controller: PageController(viewportFraction: 0.93),
+        itemCount: activeOrders.length,
+        itemBuilder: (context, pageIdx) {
+          final selectedOrder = activeOrders[pageIdx];
+
+          final orderStatuses = [
+            'Initiated',
+            'Designing',
+            'Printing',
+            'Delivered',
+            'Billed',
+            'Paid',
+          ];
+
+          final currentStatus = selectedOrder['status'] ?? 'Initiated';
+          final activeIndex = orderStatuses.indexOf(currentStatus);
+
+          Map<String, String> getTimelineDateTime(String status, int index) {
+            final savedDateTime = selectedOrder['status_date_$status'];
+            if (savedDateTime != null && savedDateTime.isNotEmpty) {
+              final parts = savedDateTime.split(', ');
+              return {
+                'date': parts[0],
+                'time': parts.length > 1 ? parts[1] : '—',
+              };
+            }
+
+            if (index > activeIndex && currentStatus != 'Cancelled') {
+              return {'date': '—', 'time': '—'};
+            }
+
+            if (status == 'Initiated') {
+              return {'date': selectedOrder['date'] ?? '—', 'time': '09:00 AM'};
+            }
+
+            return {'date': '—', 'time': '—'};
           }
-        }
 
-        final statusColor = getStatusColor(act['status'] as String);
+          final product = selectedOrder['product'] ?? 'Product';
+          final qty = selectedOrder['qty'] ?? 'Qty';
+          final location = selectedOrder['location'] ?? 'Location';
+          final amount = selectedOrder['amount'] ?? '₹0';
 
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Timeline vertical line & indicator
-              SizedBox(
-                width: 32,
-                child: Stack(
-                  alignment: Alignment.topCenter,
+          final activities = [
+            {
+              'status': 'Initiated',
+              'desc': 'Order requirements finalized for $product',
+              'actor': 'Arun (Admin)',
+            },
+            {
+              'status': 'Designing',
+              'desc':
+                  'Layout proof generated and approved for design validation',
+              'actor': 'Vikas (Designer)',
+            },
+            {
+              'status': 'Printing',
+              'desc': '$qty printed, finished, and packed',
+              'actor': 'Erode Printers (Vendor)',
+            },
+            {
+              'status': 'Delivered',
+              'desc': 'Order dispatched and delivered to location: $location',
+              'actor': 'Logistics Team',
+            },
+            {
+              'status': 'Billed',
+              'desc': 'Invoice generated for $amount and sent to customer',
+              'actor': 'Accounts',
+            },
+            {
+              'status': 'Paid',
+              'desc': 'Payment of $amount verified/completed',
+              'actor': 'Client Accounts',
+            },
+          ];
+
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: ColorConstant.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: ColorConstant.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.02),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Card Header: Order info and swipe indicator
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Incoming line (from top of row to top of circle)
-                    if (index > 0)
-                      Positioned(
-                        top: 0,
-                        height: 8,
-                        width: 2,
-                        child: CustomPaint(
-                          painter: _DashedLinePainter(
-                            color:
-                                (activities[index - 1]['isCompleted'] as bool)
-                                ? getStatusColor(
-                                    activities[index - 1]['status'] as String,
-                                  )
-                                : ColorConstant.divider,
-                            isDashed:
-                                !(activities[index - 1]['isCompleted'] as bool),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                selectedOrder['id'] ?? 'Order',
+                                style: const TextStyle(
+                                  fontSize: SizeConstants.textSemiSmall,
+                                  fontWeight: FontWeight.bold,
+                                  color: ColorConstant.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Builder(
+                                builder: (context) {
+                                  final badgeColor = _getStatusColor(
+                                    currentStatus,
+                                  );
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: badgeColor.withAlpha(20),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      currentStatus == 'Delivered'
+                                          ? 'Delivering'
+                                          : currentStatus,
+                                      style: TextStyle(
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.bold,
+                                        color: badgeColor,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Builder(
+                            builder: (context) {
+                              final clientName =
+                                  selectedOrder['clientName'] ?? 'Client';
+                              final customer = _customersList.firstWhere(
+                                (c) => c['name'] == clientName,
+                                orElse: () => {},
+                              );
+                              final category = customer['category'] ?? 'Other';
+                              final size = _getOrderSize(selectedOrder);
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    clientName,
+                                    style: const TextStyle(
+                                      fontSize: SizeConstants.textVSmall,
+                                      color: ColorConstant.textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '$size • $category',
+                                    style: const TextStyle(
+                                      fontSize: SizeConstants.textSemiSmall,
+                                      color: ColorConstant.textSecondary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.swap_horizontal_circle_outlined,
+                          size: 16,
+                          color: ColorConstant.textDisabled,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${pageIdx + 1}/${activeOrders.length}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: ColorConstant.textSecondary,
                           ),
                         ),
-                      ),
-                    // Outgoing line (from bottom of circle to bottom of row)
-                    if (!isLast)
-                      Positioned(
-                        top: 28,
-                        bottom: 0,
-                        width: 2,
-                        child: CustomPaint(
-                          painter: _DashedLinePainter(
-                            color: isCompleted
-                                ? statusColor
-                                : ColorConstant.divider,
-                            isDashed: !isCompleted,
-                          ),
-                        ),
-                      ),
-                    // Circle indicator
-                    Positioned(
-                      top: 8,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: isCompleted ? statusColor : Colors.transparent,
-                          border: Border.all(
-                            color: isCompleted
-                                ? statusColor
-                                : ColorConstant.textDisabled,
-                            width: 2,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: isCompleted
-                            ? const Icon(
-                                Icons.check_rounded,
-                                size: 11,
-                                color: Colors.white,
-                              )
-                            : null,
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              // Step Card Content
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16.0),
-                  child: Container(
-                    padding: const EdgeInsets.all(14.0),
-                    decoration: BoxDecoration(
-                      color: ColorConstant.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isActive
-                            ? ColorConstant.primary.withAlpha(120)
-                            : ColorConstant.border,
-                        width: isActive ? 1.5 : 1.0,
-                      ),
-                      boxShadow: isActive
-                          ? [
-                              BoxShadow(
-                                color: ColorConstant.primary.withAlpha(12),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const Divider(height: 20, color: ColorConstant.border),
+                // Swipeable timeline steps list
+                Expanded(
+                  child: ListView.builder(
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: activities.length,
+                    itemBuilder: (context, index) {
+                      final act = activities[index];
+                      final statusStr = act['status'] as String;
+                      final isLast = index == activities.length - 1;
+
+                      final dt = getTimelineDateTime(statusStr, index);
+                      final timeStr = dt['time'] ?? '—';
+                      final dateStr = dt['date'] ?? '—';
+
+                      final isCompleted = currentStatus == 'Cancelled'
+                          ? false
+                          : (activeIndex >= index);
+                      final isActive = currentStatus == 'Cancelled'
+                          ? false
+                          : (activeIndex == index);
+
+                      final statusColor = _getStatusColor(statusStr);
+
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusColor.withAlpha(26),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                            SizedBox(
+                              width: 32,
+                              child: Stack(
+                                alignment: Alignment.topCenter,
                                 children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: statusColor,
-                                      shape: BoxShape.circle,
+                                  if (index > 0)
+                                    Positioned(
+                                      top: 0,
+                                      height: 8,
+                                      width: 2,
+                                      child: CustomPaint(
+                                        painter: _DashedLinePainter(
+                                          color:
+                                              (activeIndex >= index &&
+                                                  currentStatus != 'Cancelled')
+                                              ? _getStatusColor(
+                                                  activities[index -
+                                                          1]['status']
+                                                      as String,
+                                                )
+                                              : ColorConstant.divider,
+                                          isDashed:
+                                              !(activeIndex >= index &&
+                                                  currentStatus != 'Cancelled'),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    act['status'] as String,
-                                    style: TextStyle(
-                                      fontSize: SizeConstants.textTiny,
-                                      fontWeight: FontWeight.bold,
+                                  if (!isLast)
+                                    Positioned(
+                                      top: 28,
+                                      bottom: 0,
+                                      width: 2,
+                                      child: CustomPaint(
+                                        painter: _DashedLinePainter(
+                                          color:
+                                              (activeIndex > index &&
+                                                  currentStatus != 'Cancelled')
+                                              ? statusColor
+                                              : ColorConstant.divider,
+                                          isDashed:
+                                              !(activeIndex > index &&
+                                                  currentStatus != 'Cancelled'),
+                                        ),
+                                      ),
+                                    ),
+                                  Positioned(
+                                    top: 8,
+                                    child: TimelineIndicatorRipple(
                                       color: statusColor,
+                                      isActive: isActive,
+                                      isCompleted: isCompleted,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            Text(
-                              act['time'] as String,
-                              style: TextStyle(
-                                fontSize: SizeConstants.textSemiTiny,
-                                fontWeight: FontWeight.bold,
-                                color: isCompleted
-                                    ? ColorConstant.textSecondary
-                                    : ColorConstant.textDisabled,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 12.0),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: ColorConstant.background,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: isActive
+                                          ? statusColor.withAlpha(80)
+                                          : ColorConstant.border,
+                                      width: isActive ? 1.2 : 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _getStatusLabel(
+                                                statusStr,
+                                                currentStatus,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize:
+                                                    SizeConstants.textTiny,
+                                                fontWeight: FontWeight.bold,
+                                                color: isCompleted
+                                                    ? statusColor
+                                                    : ColorConstant
+                                                          .textDisabled,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              act['desc'] as String,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize:
+                                                    SizeConstants.textMicro,
+                                                color:
+                                                    ColorConstant.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            timeStr,
+                                            style: TextStyle(
+                                              fontSize: SizeConstants.textMicro,
+                                              fontWeight: FontWeight.bold,
+                                              color: isCompleted
+                                                  ? ColorConstant.textSecondary
+                                                  : ColorConstant.textDisabled,
+                                            ),
+                                          ),
+                                          if (isCompleted && dateStr != '—')
+                                            Text(
+                                              dateStr,
+                                              style: const TextStyle(
+                                                fontSize: 8,
+                                                color:
+                                                    ColorConstant.textSecondary,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          act['desc'] as String,
-                          style: TextStyle(
-                            fontSize: SizeConstants.textSemiSmall,
-                            fontWeight: FontWeight.w500,
-                            color: isCompleted
-                                ? ColorConstant.textPrimary
-                                : ColorConstant.textDisabled,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.person_outline_rounded,
-                              size: 12,
-                              color: isCompleted
-                                  ? ColorConstant.textSecondary
-                                  : ColorConstant.textDisabled,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              act['actor'] as String,
-                              style: TextStyle(
-                                fontSize: SizeConstants.textTiny,
-                                fontWeight: FontWeight.bold,
-                                color: isCompleted
-                                    ? ColorConstant.textSecondary
-                                    : ColorConstant.textDisabled,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildPortfolioPreview() {
-    final projects = [
-      {
-        'customer': 'ABC Engineering College',
-        'product': 'Admission Board',
-        'date': 'Completed: 20 Jun 2026',
-        'tag': 'Sunpack Sign',
-      },
-      {
-        'customer': 'Sri Krishna Hospital',
-        'product': 'Directional Signboards',
-        'date': 'Completed: 18 Jun 2026',
-        'tag': 'Signboard',
-      },
-    ];
+  String _getOrderSize(Map<String, String> order) {
+    final size = order['size'] ?? '';
+    if (size.isNotEmpty) return size;
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.85,
-      ),
-      itemCount: projects.length,
-      itemBuilder: (context, index) {
-        final project = projects[index];
-        return Container(
-          decoration: BoxDecoration(
-            color: ColorConstant.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: ColorConstant.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFFF5F2EB), Color(0xFFE8E8E3)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(200),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.photo_library_rounded,
-                        color: ColorConstant.primary,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ColorConstant.primary.withAlpha(20),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        project['tag']!,
-                        style: const TextStyle(
-                          fontSize: SizeConstants.textMicro,
-                          fontWeight: FontWeight.bold,
-                          color: ColorConstant.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    AutoSizeText(
-                      project['customer']!,
-                      style: const TextStyle(
-                        fontSize: SizeConstants.textVVSmall,
-                        fontWeight: FontWeight.bold,
-                        color: ColorConstant.textPrimary,
-                      ),
-                      maxLines: 1,
-                      minFontSize: 8,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      project['product']!,
-                      style: const TextStyle(
-                        fontSize: SizeConstants.textTiny,
-                        fontWeight: FontWeight.w500,
-                        color: ColorConstant.textSecondary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      project['date']!,
-                      style: const TextStyle(
-                        fontSize: SizeConstants.textMicro,
-                        color: ColorConstant.textDisabled,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    final id = order['id'] ?? '';
+    if (id == 'ORD-1092') return '2x3(24x36)';
+    if (id == 'ORD-1093') return '1.5x2(24x18)';
+    if (id == 'ORD-1094') return '2x4';
+    if (id == 'ORD-1095') return '1x1';
+    if (id == 'ORD-1096') return '2x2 (Square)';
+    return '1x1';
+  }
+
+  Color _getStatusColor(String status) {
+    switch (status) {
+      case 'Initiated':
+        return Colors.indigo;
+      case 'Designing':
+        return Colors.amber;
+      case 'Printing':
+        return Colors.blue;
+      case 'Delivered':
+        return Colors.green;
+      case 'Billed':
+        return Colors.purple;
+      case 'Paid':
+        return Colors.teal;
+      default:
+        return Colors.grey;
+    }
   }
 }
 
@@ -1499,4 +1620,124 @@ class _DashedLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class TimelineIndicatorRipple extends StatefulWidget {
+  final Color color;
+  final bool isActive;
+  final bool isCompleted;
+
+  const TimelineIndicatorRipple({
+    super.key,
+    required this.color,
+    required this.isActive,
+    required this.isCompleted,
+  });
+
+  @override
+  State<TimelineIndicatorRipple> createState() =>
+      _TimelineIndicatorRippleState();
+}
+
+class _TimelineIndicatorRippleState extends State<TimelineIndicatorRipple>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+    if (widget.isActive) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TimelineIndicatorRipple oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _controller.repeat();
+    } else if (!widget.isActive && oldWidget.isActive) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isActive) {
+      return Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          color: widget.isCompleted ? widget.color : Colors.transparent,
+          border: Border.all(
+            color: widget.isCompleted
+                ? widget.color
+                : ColorConstant.textDisabled,
+            width: 2,
+          ),
+          shape: BoxShape.circle,
+        ),
+        child: widget.isCompleted
+            ? const Icon(Icons.check_rounded, size: 11, color: Colors.white)
+            : null,
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final double scale = 1.0 + (_controller.value * 0.8);
+        final double opacity = 1.0 - _controller.value;
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            Transform.scale(
+              scale: scale,
+              child: Opacity(
+                opacity: opacity,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: widget.color.withAlpha(120),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: widget.color,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: widget.color.withAlpha(100),
+                    blurRadius: 6,
+                    spreadRadius: 1,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                size: 11,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
