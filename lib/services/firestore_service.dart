@@ -117,4 +117,52 @@ class FirestoreService {
       }
     }
   }
+
+  // --- Follow-ups CRUD ---
+
+  Stream<List<Map<String, String>>> getFollowUpsStream() {
+    return _firestore!.collection('followups').snapshots().map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = doc.data();
+        final map = data.map((key, val) => MapEntry(key, val.toString()));
+        if (!map.containsKey('firestore_id')) {
+          map['firestore_id'] = doc.id;
+        }
+        return map;
+      }).toList();
+    });
+  }
+
+  Future<void> addFollowUp(Map<String, String> followup) async {
+    await _firestore!.collection('followups').add(followup);
+  }
+
+  Future<void> updateFollowUp(
+    String? firestoreId,
+    String followupId,
+    Map<String, String> updatedFields,
+  ) async {
+    if (!_isInitialized || _firestore == null) return;
+
+    if (firestoreId != null && firestoreId.isNotEmpty) {
+      await _firestore!
+          .collection('followups')
+          .doc(firestoreId)
+          .update(updatedFields);
+    } else {
+      final query = await _firestore!
+          .collection('followups')
+          .where('id', isEqualTo: followupId)
+          .limit(1)
+          .get();
+      if (query.docs.isNotEmpty) {
+        await query.docs.first.reference.update(updatedFields);
+      }
+    }
+  }
+
+  Future<void> deleteFollowUp(String firestoreId) async {
+    if (!_isInitialized || _firestore == null) return;
+    await _firestore!.collection('followups').doc(firestoreId).delete();
+  }
 }

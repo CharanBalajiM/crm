@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sba_crm/constants/color_constant.dart';
 import 'package:sba_crm/constants/router_constant.dart';
@@ -26,7 +27,10 @@ class MainNavigationShell extends StatelessWidget {
     if (location.startsWith(RouterConstant.portfolioManagementRoute)) {
       return 3;
     }
-    return 0;
+    if (location.startsWith(RouterConstant.dashboardRoute)) {
+      return 0;
+    }
+    return -1;
   }
 
   void _onItemTapped(BuildContext context, int index) {
@@ -49,128 +53,185 @@ class MainNavigationShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isProfileRoute = state.uri.path == RouterConstant.profileRoute;
+    final isFollowUpsRoute = state.uri.path == RouterConstant.followUpsRoute;
+    final bool canPop = context.canPop();
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        leading: isProfileRoute
-            ? IconButton(
-                icon: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: ColorConstant.primary,
-                ),
-                onPressed: () => context.go(RouterConstant.dashboardRoute),
-              )
-            : null,
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [AnimatedLogo()],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.notifications_none_rounded,
-              color: ColorConstant.primary,
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (bool didPop, Object? result) async {
+        if (didPop) return;
+
+        final shouldExit = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            backgroundColor: ColorConstant.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: Icon(
-              isProfileRoute
-                  ? Icons.account_circle
-                  : Icons.account_circle_outlined,
-              color: ColorConstant.primary,
-            ),
-            onPressed: () => context.go(RouterConstant.profileRoute),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Stack(
-        children: [
-          child,
-          ValueListenableBuilder<bool>(
-            valueListenable: fabExpandedNotifier,
-            builder: (context, expanded, _) {
-              return IgnorePointer(
-                ignoring: !expanded,
-                child: AnimatedOpacity(
-                  opacity: expanded ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 250),
-                  child: GestureDetector(
-                    onTap: () => fabExpandedNotifier.value = false,
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.4),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          if (!isProfileRoute)
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 16.0, bottom: 16.0),
-                  child: () {
-                    final selectedIndex = _getSelectedIndex();
-                    FabConfig? config;
-
-                    if (selectedIndex == 0) {
-                      return const SizedBox.shrink();
-                    } else if (selectedIndex == 1) {
-                      config = FabConfig(
-                        icon: Icons.person_add_alt_1_rounded,
-                        tooltip: 'Add Client',
-                        onPressed: () => context.go(
-                          '${RouterConstant.customerManagementRoute}?action=add',
-                        ),
-                      );
-                    } else if (selectedIndex == 2) {
-                      config = FabConfig(
-                        icon: Icons.add_shopping_cart_rounded,
-                        tooltip: 'Add Order',
-                        onPressed: () => context.go(
-                          '${RouterConstant.orderManagementRoute}?action=add',
-                        ),
-                      );
-                    } else if (selectedIndex == 3) {
-                      return const SizedBox.shrink();
-                    }
-
-                    return LiquidDialFab(config: config);
-                  }(),
-                ),
+            title: const Text(
+              'Exit App',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: ColorConstant.textPrimary,
               ),
             ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _getSelectedIndex(),
-        onDestinationSelected: (index) => _onItemTapped(context, index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Dashboard',
+            content: const Text(
+              'Are you sure you want to exit the app?',
+              style: TextStyle(color: ColorConstant.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text(
+                  'No',
+                  style: TextStyle(color: ColorConstant.primary),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Yes', style: TextStyle(color: Colors.red)),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.people_alt_outlined),
-            selectedIcon: Icon(Icons.people_alt),
-            label: 'Customers',
+        );
+
+        if (shouldExit == true) {
+          await SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          titleSpacing: 0,
+          leading: (isProfileRoute || isFollowUpsRoute)
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.arrow_back_rounded,
+                    color: ColorConstant.primary,
+                  ),
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go(RouterConstant.dashboardRoute);
+                    }
+                  },
+                )
+              : null,
+          title: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [AnimatedLogo()],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined),
-            selectedIcon: Icon(Icons.shopping_cart),
-            label: 'Orders',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.photo_library_outlined),
-            selectedIcon: Icon(Icons.photo_library),
-            label: 'Portfolio',
-          ),
-        ],
+          actions: [
+            IconButton(
+              icon: Icon(
+                isFollowUpsRoute
+                    ? Icons.calendar_month_rounded
+                    : Icons.calendar_month_outlined,
+                color: ColorConstant.primary,
+              ),
+              tooltip: 'Follow-Ups',
+              onPressed: () => context.push(RouterConstant.followUpsRoute),
+            ),
+            IconButton(
+              icon: Icon(
+                isProfileRoute
+                    ? Icons.account_circle
+                    : Icons.account_circle_outlined,
+                color: ColorConstant.primary,
+              ),
+              onPressed: () => context.push(RouterConstant.profileRoute),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: Stack(
+          children: [
+            child,
+            ValueListenableBuilder<bool>(
+              valueListenable: fabExpandedNotifier,
+              builder: (context, expanded, _) {
+                return IgnorePointer(
+                  ignoring: !expanded,
+                  child: AnimatedOpacity(
+                    opacity: expanded ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 250),
+                    child: GestureDetector(
+                      onTap: () => fabExpandedNotifier.value = false,
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (_getSelectedIndex() != -1)
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16.0, bottom: 16.0),
+                    child: () {
+                      final selectedIndex = _getSelectedIndex();
+                      FabConfig? config;
+
+                      if (selectedIndex == 0) {
+                        return const SizedBox.shrink();
+                      } else if (selectedIndex == 1) {
+                        config = FabConfig(
+                          icon: Icons.person_add_alt_1_rounded,
+                          tooltip: 'Add Client',
+                          onPressed: () => context.go(
+                            '${RouterConstant.customerManagementRoute}?action=add',
+                          ),
+                        );
+                      } else if (selectedIndex == 2) {
+                        config = FabConfig(
+                          icon: Icons.add_shopping_cart_rounded,
+                          tooltip: 'Add Order',
+                          onPressed: () => context.go(
+                            '${RouterConstant.orderManagementRoute}?action=add',
+                          ),
+                        );
+                      } else if (selectedIndex == 3) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return LiquidDialFab(config: config);
+                    }(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        bottomNavigationBar: _getSelectedIndex() == -1
+            ? null
+            : NavigationBar(
+                selectedIndex: _getSelectedIndex(),
+                onDestinationSelected: (index) => _onItemTapped(context, index),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.dashboard_outlined),
+                    selectedIcon: Icon(Icons.dashboard),
+                    label: 'Dashboard',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.people_alt_outlined),
+                    selectedIcon: Icon(Icons.people_alt),
+                    label: 'Customers',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.shopping_cart_outlined),
+                    selectedIcon: Icon(Icons.shopping_cart),
+                    label: 'Orders',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.photo_library_outlined),
+                    selectedIcon: Icon(Icons.photo_library),
+                    label: 'Portfolio',
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -229,8 +290,8 @@ class _AnimatedLogoState extends State<AnimatedLogo>
       },
       child: Image.asset(
         'assets/images/sba_nexus_logo.png',
-        height: 150,
-        fit: BoxFit.cover,
+        height: 120,
+        fit: BoxFit.contain,
       ),
     );
   }

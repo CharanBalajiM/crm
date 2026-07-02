@@ -6,6 +6,7 @@ import 'package:sba_crm/screens/dashboard/dashboard_screen.dart';
 import 'package:sba_crm/screens/order_management/order_management_screen.dart';
 import 'package:sba_crm/screens/portfolio_management/portfolio_management_screen.dart';
 import 'package:sba_crm/screens/profile/profile_screen.dart';
+import 'package:sba_crm/screens/followups/followups_screen.dart';
 import 'package:sba_crm/widgets/main_shell/main_navigation_shell.dart';
 
 CustomTransitionPage<void> _fadeRoutePage({
@@ -75,6 +76,13 @@ GoRouter createRouter({required String initialLocation}) {
             pageBuilder: (context, state) => _fadeRoutePage(
               key: state.pageKey,
               child: const ProfileScreen(),
+            ),
+          ),
+          GoRoute(
+            path: RouterConstant.followUpsRoute,
+            pageBuilder: (context, state) => _fadeRoutePage(
+              key: state.pageKey,
+              child: const FollowUpsScreen(),
             ),
           ),
         ],

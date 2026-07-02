@@ -5,4 +5,5 @@ class RouterConstant {
   static const String orderManagementRoute = '/orders';
   static const String portfolioManagementRoute = '/portfolio';
   static const String profileRoute = '/profile';
+  static const String followUpsRoute = '/followups';
 }
